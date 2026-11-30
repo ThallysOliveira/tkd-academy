@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TKD Academy | Gestão da academia</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#14243b;background:#f3f6fa}*{box-sizing:border-box}body{margin:0}header{background:#14243b;color:white}.wrap{max-width:960px;margin:auto;padding:22px}header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}header strong{font-size:22px}header a{color:#ffdf60}main{padding-block:36px!important}h1{font-size:clamp(2rem,6vw,3.5rem);letter-spacing:-.05em;margin:.2em 0}h2{margin-top:0}p{line-height:1.5}small{color:#45556c}.hint{max-width:58ch}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;margin-top:24px}.card{background:white;border:1px solid #dce4ee;border-radius:16px;padding:22px}label{display:block;font-weight:700;margin-bottom:6px}select,input,button{font:inherit;padding:11px 13px;border-radius:8px}select,input{border:1px solid #a8b7ca;background:white;color:#14243b;width:100%}select{max-width:360px}button{margin-top:12px;background:#007046;color:white;border:1px solid transparent;font-weight:700;cursor:pointer}a:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #3c78cf;outline-offset:3px}ul{list-style:none;padding:0;margin:0}li{padding:11px 0;border-bottom:1px solid #e5ebf1;overflow-wrap:anywhere}#status{min-height:1.5em;margin-bottom:0}#count{font-weight:600;color:#45556c}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding-inline:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><strong>TKD Academy</strong><a href="https://tkdacademyv2.vercel.app/">Portal de estudos ↗</a></div></header>
+<main class="wrap">
+<small>Demonstração do SaaS</small>
+<h1>Gestão de alunos</h1>
+<p class="hint">Alterne entre duas academias fictícias e experimente o cadastro. Os registros ficam neste navegador. Use nomes de teste.</p>
+<label for="academy">Academia</label>
+<select id="academy"><option value="north">Dojang Norte</option><option value="south">Dojang Sul</option></select>
+<div class="grid">
+<section class="card"><h2>Novo aluno</h2><form id="student-form"><label for="student-name">Nome do aluno</label><input id="student-name" name="name" maxlength="120" required placeholder="Ex.: Aluno Teste" autocomplete="off"><button type="submit">Cadastrar aluno</button><p id="status" role="status"></p></form></section>
+<section class="card"><h2>Alunos da academia</h2><p id="count"></p><ul id="students"></ul></section>
+</div>
+</main>
+<script>
+const key = 'tkd-saas-demo-roster-v1';
+const academy = document.querySelector('#academy');
+const form = document.querySelector('#student-form');
+const input = document.querySelector('#student-name');
+const status = document.querySelector('#status');
+const list = document.querySelector('#students');
+const count = document.querySelector('#count');
+const seed = { north: ['Ana Demo', 'Miguel Demo'], south: ['Júlia Demo'] };
+let roster = structuredClone(seed);
+
+function loadRoster() {
+  const saved = JSON.parse(localStorage.getItem(key) || 'null');
+  if (saved && Object.keys(seed).every(id => Array.isArray(saved[id]) &&
+      saved[id].every(name => typeof name === 'string'))) return saved;
+  return roster;
+}
+
+function render() {
+  const names = roster[academy.value].slice().sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  count.textContent = names.length + (names.length === 1 ? ' aluno' : ' alunos');
+  list.replaceChildren(...names.map(name => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    return item;
+  }));
+}
+
+try { roster = loadRoster(); } catch { status.textContent = 'Armazenamento indisponível neste navegador.'; }
+academy.addEventListener('change', () => {
+  form.reset();
+  status.textContent = '';
+  render();
+});
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const name = input.value.trim();
+  if (!name) {
+    status.textContent = 'Informe o nome do aluno.';
+    input.focus();
+    return;
+  }
+  try { roster = loadRoster(); } catch { /* Keep current in-memory records. */ }
+  roster[academy.value].push(name);
+  try {
+    localStorage.setItem(key, JSON.stringify(roster));
+    status.textContent = 'Aluno cadastrado na academia selecionada.';
+  } catch {
+    status.textContent = 'Aluno cadastrado nesta sessão. O navegador não salvou o registro.';
+  }
+  form.reset();
+  render();
+  input.focus();
+});
+render();
+</script>
+</body>
+</html>
