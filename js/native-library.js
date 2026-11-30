@@ -207,6 +207,20 @@
     update(step);
   }
 
+  function poomsaeVideos(form) {
+    const verifiedVideos = {
+      'taegeuk/7': 'https://www.youtube.com/watch?v=e9wKQiNwC-s',
+      'taegeuk/8': 'https://www.youtube.com/watch?v=XMh2bV3z_28'
+    };
+    const video = verifiedVideos[form.slug] || form.refs.find(ref =>
+      ref.kind === 'yt' && ref.url.startsWith('https://www.youtube.com/watch?v='))?.url;
+    const official = form.refs.find(ref => ref.kind === 'kuk' && ref.url.includes('boardNo='))?.url;
+    return `<div class="actions wt-no-print">
+      ${video ? `<a class="visual-link" href="${escape(video)}" target="_blank" rel="noopener">▶ Assistir à demonstração</a>` : ''}
+      ${official ? `<a href="${escape(official)}" target="_blank" rel="noopener">Página e QR code no Kukkiwon</a>` : ''}
+    </div>`;
+  }
+
   function showForms(panel, data) {
     if (!selected) {
       panel.innerHTML = '<div class="wt-grid">' + data.forms.map((form, index) =>
@@ -226,7 +240,7 @@
     const header = `<button id="wt-back">← Todos os Poomsae</button>
       <h2 tabindex="-1">${escape(formTitle(selected))}</h2><p><span lang="ko">${escape(ko)}</span> · ${movements} movimentos</p>`;
     const footer = '<p>Ao comando <strong>Parô</strong>, retorne à posição de preparação.</p>';
-    panel.innerHTML = header + (sheet
+    panel.innerHTML = header + poomsaeVideos(selected) + (sheet
       ? `<div class="actions wt-no-print"><button id="wt-study">Voltar ao passo a passo</button>
         <button id="wt-print" class="primary">Imprimir ou salvar em PDF</button></div>
         <div class="wt-grid wt-sheet">${moves.map(move => moveCard(move, data.library)).join('')}</div>${footer}`
