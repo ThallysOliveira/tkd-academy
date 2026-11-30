@@ -15,3 +15,6 @@ index.html: interface; css/style.css: estilos; js/data.js: banco de questões e 
 
 ## Limites
 Aplicação estática, sem autenticação, banco remoto, ranking coletivo ou painel administrativo. Notas e anotações ficam no localStorage do navegador; questões abertas são autoavaliadas. As referências externas foram herdadas da versão anterior, não revalidadas. Confira regras vigentes e autorização para redistribuir a apostila antes de publicar. O material não é oficial da CBTKD.
+
+## Biblioteca de técnicas e Poomsae
+A biblioteca WT/Kukkiwon usa os dados e diagramas do VisualTKD (bgovanlu, revisão 56f5a3d), com uso autorizado conforme informado por Thallys Oliveira. A navegação, os rótulos e as fichas para impressão foram adaptados para português. Os recursos em `visualtkd/` são servidos localmente e não exigem geração durante o deploy.

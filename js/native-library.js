@@ -1,19 +1,210 @@
-/* Motor de diagramas e dados upstream: bgovanlu/visualtkd, uso autorizado informado pelo proprietário da TKD Academy. */
-(function(){
-let data,tab="bases",query="",selected=null,step=0;
-const labels={stances:"Bases",blocks:"Defesas",strikes:"Ataques",kicks:"Chutes","hands-feet":"Superfícies",bases:"Bases"};
-const e=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const words={"low":"baixo","middle":"médio","high":"alto","block":"defesa","punch":"soco","kick":"chute","stance":"base","front":"frontal","back":"recuada","walking":"caminhada","inside":"interna","outer":"externa","side":"lateral","knife-hand":"mão em faca","double":"dupla","augmented":"reforçada","ready":"preparação","parallel":"paralela","closed":"fechada","horse":"cavaleiro","tiger":"tigre","crane":"garça","cross":"cruzada","fist":"punho","palm":"palma","heel":"calcanhar","foot":"pé","hand":"mão","forearm":"antebraço","strike":"golpe","roundhouse":"circular","downward":"descendente","upward":"ascendente","reverse":"inverso","left":"esquerda","right":"direita"};
-function pt(s){return String(s||"").replace(/\b(?:knife-hand|[a-z]+)\b/gi,w=>words[w.toLowerCase()]||w)}
-function title(t){return t.name||""}
-function diagram(m){try{return '<div class="wt-figure">'+window.TKDFigures.figure(m)+window.TKDFigures.feet({...m,dir:"na"})+'</div>'}catch{return '<p>Diagrama indisponível para esta posição.</p>'}}
-function desc(m){let l=data.library,t=l.techniques[m.tech],s=l.stances[m.stance];return 'Execute '+(t?.name||m.tech)+' na posição '+(s?.name||l.techniques[s?.see]?.name||m.stance)+'. '+(m.lead?'Perna de referência: '+(m.lead==="L"?"esquerda":"direita")+'. ':'')+(m.hand==='L'||m.hand==='R'?'Braço: '+(m.hand==="L"?"esquerdo":"direito")+'. ':'')+'Direção no diagrama: '+(m.dir||"—")+'.'}
-function render(){let a=document.getElementById("app");a.innerHTML='<div class="hero"><small>TKD ACADEMY · WT / KUKKIWON</small><h2>Biblioteca de movimentos</h2><p>Estude as técnicas e os Poomsae com diagramas, nomenclatura coreana e orientações de treino.</p></div><div class="wt-tabs">'+[["bases","Bases"],["blocks","Defesas"],["strikes","Ataques"],["kicks","Chutes"],["hands-feet","Mãos e pés"],["forms","Poomsae"]].map(([k,v])=>'<button data-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+v+'</button>').join("")+'</div><div id="wt-native"></div>';a.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;query="";selected=null;step=0;render()});content()}
-function content(){let h=document.getElementById("wt-native"),l=data.library;
-if(tab==="forms"){if(!selected){h.innerHTML='<div class="wt-grid">'+data.forms.map((f,i)=>'<button class="tile" data-form="'+i+'"><small>'+(i<8?"Taegeuk":"Faixa preta")+'</small><h3>'+e(f.title)+'</h3><p>'+e(f.ko)+' · '+f.movements+' movimentos</p>Estudar →</button>').join("")+'</div>';h.querySelectorAll("[data-form]").forEach(b=>b.onclick=()=>{selected=data.forms[+b.dataset.form];step=0;content()});return}
-let f=selected,m=f.moves[step];h.innerHTML='<button id="wt-back">← Todos os Poomsae</button><h2>'+e(f.title)+'</h2><p>'+e(f.ko)+' · '+f.movements+' movimentos</p><div class="wt-item"><h3>Movimento '+e(m.id==="J"?"Preparação":m.id)+'</h3>'+diagram(m)+'<p>'+e(desc(m))+'</p><progress max="'+f.moves.length+'" value="'+(step+1)+'"></progress><div class="actions"><button id="wt-prev" '+(step===0?"disabled":"")+'>Anterior</button><button id="wt-next" '+(step===f.moves.length-1?"disabled":"")+'>Próximo</button></div><label for="wt-step">Selecionar movimento</label><select id="wt-step">'+f.moves.map((x,i)=>'<option value="'+i+'" '+(i===step?"selected":"")+'>'+e(x.id)+" · "+e(l.techniques[x.tech]?.name||x.tech)+'</option>').join("")+'</select></div><p><a href="/visualtkd/'+e(f.slug)+'/'+e(f.pdf)+'" target="_blank" rel="noopener">Material de impressão original (inglês)</a></p>';h.querySelector("#wt-back").onclick=()=>{selected=null;content()};h.querySelector("#wt-prev").onclick=()=>{if(step>0){step--;content()}};h.querySelector("#wt-next").onclick=()=>{if(step<f.moves.length-1){step++;content()}};h.querySelector("#wt-step").onchange=x=>{step=+x.target.value;content()};return}
-let hits=new Map();for(let f of data.forms)for(let m of f.moves){let key=tab==="bases"?m.stance:m.tech;if(!hits.has(key))hits.set(key,[]);hits.get(key).push({f,m})}
-let entries=tab==="hands-feet"?Object.entries(l.surfaces).filter(([k])=>[...hits.keys()].some(t=>l.techniques[t]?.surface===k)):Object.entries(tab==="bases"?l.stances:l.techniques).filter(([k,v])=>hits.has(k)&&(tab==="bases"?!v.see:v.family===tab));
-h.innerHTML='<label for="wt-search">Pesquisar por nome ou técnica</label><input id="wt-search" type="search" placeholder="Pesquisar..." value="'+e(query)+'"><div id="wt-results"></div>';function results(){let q=query.toLowerCase(),filtered=entries.filter(([k,v])=>[v.name,v.ko,v.en,pt(v.en)].join(" ").toLowerCase().includes(q));h.querySelector("#wt-results").innerHTML='<p class="wt-count">'+filtered.length+' resultados · WT/Kukkiwon</p><div class="wt-grid">'+filtered.map(([k,v])=>{let a=hits.get(k)||[],m=a.find(x=>x.m.view==="side")?.m||a[0]?.m;return '<section class="wt-item">'+(m?diagram(m):"")+'<h3>'+e(title(v))+'</h3><div class="wt-ko">'+e(v.ko)+'</div><p>'+e(pt(v.en))+'</p>'+(m?'<p>'+e(desc(m))+'</p><details><summary>Aplicação nos Poomsae</summary><p>'+e([...new Set(a.map(x=>x.f.title))].join(" · "))+'</p></details>':'')+'</section>'}).join("")+'</div>'}h.querySelector("#wt-search").oninput=x=>{query=x.target.value;results()};results()}
-window.visualLibrary=async function(){let a=document.getElementById("app");a.innerHTML='<h2>Biblioteca de movimentos</h2><p>Carregando diagramas...</p>';try{if(!data){let res=await fetch("/visualtkd/native.json");if(!res.ok)throw Error("Dados indisponíveis");data=await res.json()}if(!window.TKDFigures){await new Promise((ok,no)=>{let s=document.createElement("script");s.src="/visualtkd/renderer.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)})}render()}catch(err){a.innerHTML='<h2>Biblioteca de movimentos</h2><p>Não foi possível carregar a biblioteca. Tente novamente.</p><button onclick="visualLibrary()">Recarregar</button>'}};
+(function () {
+  const tabs = {
+    bases: 'Bases', blocks: 'Defesas', strikes: 'Ataques', kicks: 'Chutes',
+    surfaces: 'Mãos e pés', forms: 'Poomsae', guide: 'Guia de leitura'
+  };
+  const directions = {
+    ga: 'frente', na: 'trás', da: 'esquerda', ra: 'direita',
+    gada: 'diagonal à frente e à esquerda', gara: 'diagonal à frente e à direita',
+    nada: 'diagonal para trás e à esquerda', nara: 'diagonal para trás e à direita'
+  };
+  const side = { L: 'esquerda', R: 'direita' };
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  const normalize = value => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  let loadData;
+  let tab = 'bases';
+  let selected;
+  let step = 0;
+  let sheet = false;
+
+  function getData() {
+    if (!loadData) {
+      loadData = fetch('visualtkd/native.json').then(response => {
+        if (!response.ok) throw new Error('Biblioteca indisponível');
+        return response.json();
+      }).catch(error => {
+        loadData = undefined;
+        throw error;
+      });
+    }
+    return loadData;
+  }
+
+  function diagram(move, label) {
+    const { figure, feet } = window.TKDFigures;
+    const body = figure(move).replace(/aria-label="[^"]*"/, () => 'aria-label="' + escape(label) + '"');
+    return '<div class="wt-figure">' + body + feet(move) + '</div>';
+  }
+
+  function name(entry) {
+    return escape(entry.pt) + ' <small lang="ko-Latn">' + escape(entry.name) + '</small>';
+  }
+
+  function moveCard(move, library) {
+    const technique = library.techniques[move.tech];
+    const position = library.stances[move.stance];
+    const base = position?.see ? undefined : position;
+    const heading = move.id === 'J' ? 'Preparação' : 'Movimento ' + escape(move.id);
+    const direction = directions[move.dir.replace(/\d+$/, '')];
+    const facing = move.id === 'J' ? 'frente' : direction;
+    const details = [
+      base && ['Base', name(base)],
+      side[move.lead] && [position?.see ? 'Perna da técnica' : 'Perna de referência', side[move.lead]],
+      side[move.hand] && ['Mão da técnica', side[move.hand]],
+      facing && ['Orientação', facing],
+      move.kihap && ['Comando', 'Kihap (grito)']
+    ].filter(Boolean);
+    return `<section class="wt-item"><h3>${heading}</h3>
+      ${diagram(move, technique.pt)}<p><strong>${name(technique)}</strong></p>
+      <dl class="wt-details">${details.map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`).join('')}</dl></section>`;
+  }
+
+  function showForms(panel, data) {
+    if (!selected) {
+      panel.innerHTML = '<div class="wt-grid">' + data.forms.map((form, index) =>
+        `<button class="wt-item wt-form" data-form="${index}"><small>${index < 8 ? 'Taegeuk' : 'Faixa preta'}</small>
+        <h3>${escape(form.title)}</h3><span lang="ko">${escape(form.ko)}</span> · ${form.movements} movimentos</button>`
+      ).join('') + '</div>';
+      panel.querySelectorAll('[data-form]').forEach(button => button.onclick = () => {
+        selected = data.forms[Number(button.dataset.form)];
+        step = 0;
+        showForms(panel, data);
+        panel.querySelector('h2').focus();
+      });
+      return;
+    }
+
+    const { moves, title, ko, movements } = selected;
+    const header = `<button id="wt-back">← Todos os Poomsae</button>
+      <h2 tabindex="-1">${escape(title)}</h2><p><span lang="ko">${escape(ko)}</span> · ${movements} movimentos</p>`;
+    const footer = '<p>Ao comando <strong>Baro</strong>, retorne à posição de preparação.</p>';
+    panel.innerHTML = header + (sheet
+      ? `<div class="actions wt-no-print"><button id="wt-study">Voltar ao passo a passo</button>
+        <button id="wt-print" class="primary">Imprimir ou salvar em PDF</button></div>
+        <div class="wt-grid wt-sheet">${moves.map(move => moveCard(move, data.library)).join('')}</div>${footer}`
+      : `<div id="wt-step-card" aria-live="polite">${moveCard(moves[step], data.library)}</div>
+        <div class="actions"><button id="wt-prev">Anterior</button><button id="wt-next">Próximo</button></div>
+        <label for="wt-step">Etapa da sequência</label>
+        <select id="wt-step">${moves.map((move, index) =>
+          `<option value="${index}">${move.id === 'J' ? 'Preparação' : escape(move.id)} · ${escape(data.library.techniques[move.tech].pt)}</option>`
+        ).join('')}</select>
+        <div class="actions"><button id="wt-study">Abrir ficha completa</button></div>`);
+
+    panel.querySelector('#wt-back').onclick = () => {
+      const index = data.forms.indexOf(selected);
+      selected = undefined;
+      sheet = false;
+      showForms(panel, data);
+      panel.querySelector(`[data-form="${index}"]`).focus();
+    };
+    panel.querySelector('#wt-study').onclick = () => {
+      sheet = !sheet;
+      showForms(panel, data);
+      panel.querySelector('#wt-study').focus();
+    };
+    if (sheet) {
+      panel.querySelector('#wt-print').onclick = () => window.print();
+      return;
+    }
+    const select = panel.querySelector('#wt-step');
+    const prev = panel.querySelector('#wt-prev');
+    const next = panel.querySelector('#wt-next');
+    function update(index) {
+      step = index;
+      select.value = step;
+      prev.disabled = step === 0;
+      next.disabled = step === moves.length - 1;
+      panel.querySelector('#wt-step-card').innerHTML = moveCard(moves[step], data.library);
+    }
+    prev.onclick = () => update(step - 1);
+    next.onclick = () => update(step + 1);
+    select.onchange = () => update(Number(select.value));
+    update(step);
+  }
+
+  function showTechniques(panel, data) {
+    const { library, forms } = data;
+    const entries = Object.entries(tab === 'bases' ? library.stances :
+      tab === 'surfaces' ? library.surfaces : library.techniques).filter(([, item]) =>
+      tab === 'bases' ? !item.see : tab === 'surfaces' || item.family === tab);
+    const examples = new Map();
+    for (const form of forms) {
+      for (const move of form.moves) {
+        const key = tab === 'bases' ? move.stance :
+          tab === 'surfaces' ? library.techniques[move.tech].surface : move.tech;
+        if (!examples.has(key)) examples.set(key, []);
+        examples.get(key).push({ form, move });
+      }
+    }
+
+    panel.innerHTML = '<label for="wt-search" class="wt-search-label">Pesquisar por nome em português ou coreano</label>' +
+      '<input id="wt-search" type="search" placeholder="Ex.: defesa baixa"><div id="wt-results"></div>';
+    const search = panel.querySelector('#wt-search');
+    const results = panel.querySelector('#wt-results');
+    function update() {
+      const query = normalize(search.value.trim());
+      const filtered = entries.filter(([, item]) => normalize([item.pt, item.name, item.ko].join(' ')).includes(query));
+      results.innerHTML = `<p class="wt-count" role="status">${filtered.length} ${filtered.length === 1 ? 'resultado' : 'resultados'}</p>
+        <div class="wt-grid">${filtered.map(([key, item]) => {
+          const matches = examples.get(key) ?? [];
+          const example = matches.find(({ move }) => move.view === 'side') ?? matches[0];
+          return `<section class="wt-item">${example ? diagram(example.move, item.pt) : ''}
+            <h3>${name(item)}</h3><p class="wt-ko" lang="ko">${escape(item.ko)}</p>
+            ${example ? `<button data-example="${escape(key)}">Ver em ${escape(example.form.title)}</button>` : ''}</section>`;
+        }).join('')}</div>`;
+      results.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
+        const matches = examples.get(button.dataset.example);
+        const example = matches.find(({ move }) => move.view === 'side') ?? matches[0];
+        tab = 'forms';
+        selected = example.form;
+        step = selected.moves.indexOf(example.move);
+        const root = panel.closest('.wt-library');
+        render(root, data);
+        root.querySelector('#wt-panel h2').focus();
+      });
+    }
+    search.oninput = update;
+    update();
+  }
+
+  function render(root, data) {
+    root.innerHTML = `<div class="hero"><small>WT / KUKKIWON</small><h2>Biblioteca de movimentos</h2>
+      <p>Consulte as técnicas, acompanhe os Poomsae e imprima fichas de estudo.</p></div>
+      <div class="wt-tabs" role="group" aria-label="Seções da biblioteca">${Object.entries(tabs).map(([key, label]) =>
+        `<button data-tab="${key}" aria-pressed="${tab === key}">${label}</button>`).join('')}</div>
+      <div id="wt-panel"></div>`;
+    const panel = root.querySelector('#wt-panel');
+    root.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => {
+      tab = button.dataset.tab;
+      selected = undefined;
+      step = 0;
+      sheet = false;
+      render(root, data);
+      root.querySelector(`[data-tab="${tab}"]`).focus();
+    });
+    if (tab === 'forms') showForms(panel, data);
+    else if (tab === 'guide') {
+      panel.innerHTML = `<section class="wt-note"><h3>Como ler os diagramas</h3>
+        <p>A figura mostra a posição do corpo ao final da etapa. As pegadas mostram os pés vistos de cima.
+        A seta indica o sentido para o qual o praticante está voltado. O pé em destaque marca a referência da base.</p>
+        <p>As direções têm como referência a frente do Poomsae na preparação.
+        Quando um movimento tem várias ações, a ficha usa subdivisões como 8-1 e 8-2 e mantém a ordem da sequência.</p>
+        <p>Na aba Poomsae, abra uma ficha completa para consultar a sequência em uma página ou salvar a versão em PDF.</p></section>`;
+    } else showTechniques(panel, data);
+  }
+
+  window.visualLibrary = async function () {
+    const app = document.getElementById('app');
+    app.innerHTML = '<div class="wt-library"><p role="status">Carregando a biblioteca…</p></div>';
+    const root = app.firstElementChild;
+    try {
+      render(root, await getData());
+    } catch (error) {
+      console.error(error);
+      root.innerHTML = '<p role="alert">Não foi possível carregar a biblioteca.</p><button>Recarregar</button>';
+      root.querySelector('button').onclick = window.visualLibrary;
+    }
+  };
 })();
