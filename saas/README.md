@@ -3,11 +3,27 @@
 Fundação experimental, não pronta para produção. O site legado permanece na raiz do repositório.
 
 ## Desenvolvimento
-Node 22 e pnpm 10: execute pnpm install, pnpm dev e pnpm build dentro de saas. Web: porta 3000. API: porta 3001, GET /v1/health e /docs em desenvolvimento.
+Use Node 22 e pnpm 10. Dentro de `saas/`:
+
+1. Execute `pnpm install`.
+2. Configure PostgreSQL e um realm Keycloak com um cliente de login separado da API. Configure o mapper de audiência para incluir `tkd-api` no access token.
+3. Exporte as variáveis de `.env.example` no processo da API, ajustando os endereços e credenciais. O exemplo usa endereços locais.
+4. Execute `pnpm --filter @tkd/api db:deploy` e depois `pnpm dev`.
+
+Web na porta 3000. API na porta 3001. Use `GET /v1/health` para verificar o processo e `/docs` para consultar o Swagger em desenvolvimento.
+
+### Identidade e academias
+
+A API valida access tokens Keycloak assinados com RS256, com emissor, audiência, validade e tipo de token configurados. Para validar o fluxo com dados fictícios, crie uma academia, uma identidade (par `issuer` e `subject` do token) e o vínculo correspondente com `pnpm --filter @tkd/api exec prisma studio`. Os vínculos são a fonte dos papéis por academia.
+
+- `GET /v1/academies` lista as academias da identidade autenticada.
+- `GET /v1/academies/:academyId` consulta uma academia à qual a identidade está vinculada. Uma academia ausente ou sem vínculo retorna 404.
+
+Execute `pnpm --filter @tkd/api test` para verificar o escopo das consultas de vínculo.
 
 ## Próximas entregas
-1. Identidade OIDC Keycloak, MFA, RBAC por academia e testes de isolamento.
-2. PostgreSQL, migrações, cadastro mínimo de alunos e vínculos de responsáveis.
+1. Tela de login, MFA no provedor e rotas com permissões por papel.
+2. Cadastro mínimo de alunos, vínculos de responsáveis e testes de integração com PostgreSQL.
 3. Migração autorizada do conteúdo legado, avaliações com publicação docente e gamificação.
 4. Graduações, frequência, planejamento e campeonatos com regras versionadas por entidade.
 5. Financeiro por PSP, comunicação e IA RAG com fontes aprovadas.
