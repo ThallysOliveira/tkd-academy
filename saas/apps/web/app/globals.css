@@ -1,0 +1,2 @@
+@import "tailwindcss";
+:root{color-scheme:light;--navy:#14243b;--green:#00783e;--gold:#ffdf00;--red:#cd2e3a}body{margin:0;background:#f4f7fa;color:var(--navy);font-family:system-ui,sans-serif}a:focus-visible,button:focus-visible{outline:3px solid #0047ab;outline-offset:4px}
