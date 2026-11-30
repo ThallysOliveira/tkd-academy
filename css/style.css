@@ -22,3 +22,20 @@ button{background:var(--surface);color:var(--ink);border-color:var(--line);trans
 a{color:#0047ab}.dark a{color:#a8c4ff}select,textarea,input{background:var(--surface);color:var(--ink);border-color:var(--line)}select option{background:var(--surface);color:var(--ink)}footer{color:var(--sub);padding:12px}
 @media(max-width:800px){aside{position:static;width:auto;padding:16px}nav{display:flex;overflow:auto;align-items:center;margin:12px 0}.nav-label{display:none}nav button{white-space:nowrap}main{margin:0;padding:20px 14px}header{align-items:flex-start}.brand img{width:42px;height:42px}.tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
 @media(prefers-reduced-motion:reduce){button{transition:none}button:hover:not(:disabled){transform:none}}
+
+
+/* Biblioteca WT — padrões de leitura para temas claro e escuro */
+.wt-tabs,.wt-filters{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
+.wt-tabs button[aria-pressed="true"],.wt-filters button[aria-pressed="true"]{background:#00783e!important;border-color:#00783e!important;color:#fff!important}
+.wt-tabs button{font-weight:700}.wt-controls{margin-top:22px}.wt-search-label{display:block;font-weight:700;margin-bottom:8px}
+#wt-search{width:100%;padding:13px 15px;border:1px solid var(--line);border-radius:11px;font:inherit;background:var(--surface);color:var(--ink)}
+.wt-filters button{padding:9px 13px;font-size:14px}.wt-count,.wt-lead{color:var(--sub);margin:12px 0 18px}
+.wt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px}
+.wt-item{min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:none;margin:0}
+.wt-item h3{font-size:20px;line-height:1.3;margin:10px 0 2px}.wt-item p{font-size:14px;line-height:1.55}.wt-item strong{font-size:14px}.wt-ko{color:var(--sub);font-size:15px;margin-bottom:9px}
+.wt-pill{font-weight:700;letter-spacing:.03em;font-size:11px;background:#e7f4ed;color:#005b32;padding:5px 9px;border-radius:50px;display:inline-flex}
+.dark .wt-pill{background:#204a39;color:#b0f2ce}.wt-figure svg{width:100%;display:block;max-height:155px;margin-bottom:12px}
+.wt-action{display:inline-flex;align-items:center;font-weight:700;font-size:13px;line-height:1.4;padding:10px 0;text-decoration:underline;text-underline-offset:3px}
+.wt-note{padding:18px;margin:18px 0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:13px}
+.wt-note h3{margin:0 0 6px}.wt-note p{margin-bottom:8px}
+@media(max-width:650px){.wt-tabs button{flex:1 1 auto}.wt-grid{grid-template-columns:1fr}}
