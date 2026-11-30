@@ -21,9 +21,15 @@ A API valida access tokens Keycloak assinados com RS256, com emissor, audiência
 
 Execute `pnpm --filter @tkd/api test` para verificar o escopo das consultas de vínculo.
 
+### Cadastro de alunos
+
+`POST /v1/academies/:academyId/students` aceita apenas `{"name":"Nome do aluno"}`.
+`GET /v1/academies/:academyId/students?offset=0` lista até 50 registros.
+Proprietários e instrutores podem usar essas rotas na própria academia. Aplique a nova migração com `pnpm --filter @tkd/api db:deploy`.
+
 ## Próximas entregas
 1. Tela de login, MFA no provedor e rotas com permissões por papel.
-2. Cadastro mínimo de alunos, vínculos de responsáveis e testes de integração com PostgreSQL.
+2. Vínculos de responsáveis, interface de cadastro e testes de integração com PostgreSQL.
 3. Migração autorizada do conteúdo legado, avaliações com publicação docente e gamificação.
 4. Graduações, frequência, planejamento e campeonatos com regras versionadas por entidade.
 5. Financeiro por PSP, comunicação e IA RAG com fontes aprovadas.

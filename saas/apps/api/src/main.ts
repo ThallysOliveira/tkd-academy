@@ -8,6 +8,8 @@ import { AcademiesService } from './academies/academies.service';
 import { OidcGuard } from './auth/oidc.guard';
 import { OidcVerifier } from './auth/oidc';
 import { PrismaService } from './prisma.service';
+import { StudentsController } from './students/students.controller';
+import { StudentsService } from './students/students.service';
 
 @Controller('health')
 class HealthController {
@@ -18,8 +20,8 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AcademiesController],
-  providers: [AcademiesService, OidcGuard, OidcVerifier, PrismaService],
+  controllers: [HealthController, AcademiesController, StudentsController],
+  providers: [AcademiesService, OidcGuard, OidcVerifier, PrismaService, StudentsService],
 })
 class AppModule {}
 

@@ -18,6 +18,7 @@ model Academy {
   id          String       @id @default(uuid()) @db.Uuid
   name        String
   memberships Membership[]
+  students    Student[]
 }
 
 model Identity {
@@ -38,4 +39,14 @@ model Membership {
 
   @@id([academyId, identityId])
   @@index([identityId])
+}
+
+model Student {
+  id        String   @id @default(uuid()) @db.Uuid
+  academyId String   @db.Uuid
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now())
+  academy   Academy  @relation(fields: [academyId], references: [id], onDelete: Cascade)
+
+  @@index([academyId, name, id])
 }
