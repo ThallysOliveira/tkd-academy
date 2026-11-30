@@ -22,7 +22,7 @@ export default async function Management({ searchParams }: {
     } catch { message = 'Não foi possível carregar as academias. Tente novamente.'; }
   }
   return <main className="mx-auto max-w-3xl px-6 py-12">
-    <a href="/" className="underline">TKD Academy</a>
+    <p className="font-semibold">TKD Academy Gestão</p>
     <h1 className="my-6 text-4xl font-bold">Minhas academias</h1>
     {message && <p role="status" className="mb-5">{message}</p>}
     {memberships && (memberships.length ? <ul className="space-y-3">{memberships.map(m =>
