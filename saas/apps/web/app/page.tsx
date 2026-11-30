@@ -1,2 +1,64 @@
-const areas=[['Educação','Biblioteca, técnicas e trilhas por faixa'],['Avaliações','Banco de questões e revisão docente'],['Graduação','Histórico e homologação'],['Gestão','Alunos, turmas e frequência'],['Campeonatos','Eventos e categorias'],['Financeiro','Mensalidades e cobranças'],['Família','Acompanhamento do responsável'],['Treinos','Planejamento e cronômetros']];
-export default function Home(){return <main className="mx-auto max-w-6xl p-5 md:p-10"><header className="mb-8 flex items-center justify-between"><strong className="text-xl">TKD Academy</strong><span className="text-sm text-slate-600">Prévia de desenvolvimento</span></header><section className="rounded-3xl bg-[#14243b] p-8 text-white md:p-12"><p className="text-sm text-yellow-300">BRASIL · COREIA DO SUL</p><h1 className="mt-3 text-4xl font-bold">Conhecimento também é treino.</h1><p className="mt-4 text-slate-200">Educação e gestão esportiva em uma plataforma.</p></section><h2 className="my-6 text-2xl font-semibold">Módulos planejados</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{areas.map(([title,desc])=><section key={title} className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">{title}</h3><p className="mt-2 text-sm text-slate-600">{desc}</p><p className="mt-4 text-xs text-slate-500">Em desenvolvimento</p></section>)}</div><footer className="mt-10 text-sm text-slate-600">TKD Academy · Thallys Oliveira</footer></main>}
+const studyCards = [
+  { title: 'Simulados e graduações', description: 'Revise o conteúdo da apostila e prepare-se para o próximo exame.' },
+  { title: 'Técnicas e Poomsae', description: 'Estude os movimentos com diagramas, mapas de pegadas e vídeos.' },
+  { title: 'Prova oral e visual', description: 'Cinco questões de faixa branca para crianças responderem com áudio e desenhos.' },
+];
+
+const studyPortal = 'https://tkdacademyv2.vercel.app/';
+
+export default function Home() {
+  return (
+    <div className="min-h-screen bg-[#f4f7fa]">
+      <header className="border-b border-slate-200 bg-white">
+        <nav aria-label="Navegação principal" className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
+          <a href="/" className="text-xl font-black tracking-tight text-[#14243b]">TKD Academy</a>
+          <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+            <a href="#estudos" className="hover:underline">Estudos</a>
+            <a href="#gestao" className="hover:underline">Gestão da academia</a>
+          </div>
+        </nav>
+      </header>
+
+      <main id="inicio" className="mx-auto max-w-6xl px-5 py-7 sm:px-8 sm:py-12">
+        <section aria-labelledby="hero-title" className="overflow-hidden rounded-3xl bg-[#14243b] text-white">
+          <div className="max-w-3xl p-7 sm:p-12 lg:p-16">
+            <h1 id="hero-title" className="text-4xl font-black leading-tight tracking-tight sm:text-6xl">
+              Estudo e gestão para academias de Taekwondo
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
+              Prepare seus alunos para a próxima faixa e organize os cadastros da sua academia.
+            </p>
+            <a href={studyPortal} className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-[#ffdf00] px-5 py-3 font-bold text-[#14243b] hover:bg-yellow-300">
+              Acessar portal de estudos <span aria-hidden="true" className="ml-3">→</span>
+            </a>
+          </div>
+          <div aria-hidden="true" className="grid h-2 grid-cols-6">
+            {['#fff', '#ffdf00', '#28a065', '#2563eb', '#cd2e3a', '#080f1b'].map(color =>
+              <span key={color} style={{ backgroundColor: color }} />,
+            )}
+          </div>
+        </section>
+
+        <section id="estudos" className="mt-10 scroll-mt-6" aria-labelledby="study-title">
+          <h2 id="study-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Portal de estudos</h2>
+          <ul className="mt-5 grid gap-4 md:grid-cols-3">
+            {studyCards.map(card => (
+              <li key={card.title} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h3 className="text-lg font-bold">{card.title}</h3>
+                <p className="mt-2 leading-relaxed text-slate-600">{card.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="gestao" className="mt-8 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7" aria-labelledby="management-title">
+          <h2 id="management-title" className="text-xl font-bold">Gestão da academia</h2>
+          <p className="mt-2 max-w-2xl leading-relaxed text-slate-600">
+            A API de cadastro e listagem de alunos está em desenvolvimento. O acesso ao painel será liberado quando o login e a tela de gestão estiverem disponíveis.
+          </p>
+        </section>
+      </main>
+      <footer className="mx-auto max-w-6xl px-5 pb-8 text-sm text-slate-600 sm:px-8">TKD Academy · Thallys Oliveira</footer>
+    </div>
+  );
+}
