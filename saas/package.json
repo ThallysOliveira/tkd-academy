@@ -1,0 +1,9 @@
+{
+  "name": "tkd-academy-saas",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build"
+  },
+  "packageManager": "pnpm@10.11.0"
+}
