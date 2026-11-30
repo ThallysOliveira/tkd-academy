@@ -1,1 +1,1 @@
-{"cleanUrls":true,"trailingSlash":false}
+{"cleanUrls":true,"trailingSlash":false,"buildCommand":"python3 build-visualtkd.py","outputDirectory":"."}
