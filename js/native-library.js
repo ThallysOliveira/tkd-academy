@@ -1,7 +1,7 @@
 (function () {
   const tabs = {
     bases: 'Bases', blocks: 'Defesas', strikes: 'Ataques', kicks: 'Chutes',
-    surfaces: 'Mãos e pés', forms: 'Poomsae', history: 'História', guide: 'Guia de leitura'
+    surfaces: 'Mãos e pés', forms: 'Poomsae', saju: 'Sajus', history: 'História', guide: 'Guia de leitura'
   };
   const directions = {
     ga: 'frente', na: 'trás', da: 'esquerda', ra: 'direita',
@@ -314,6 +314,34 @@
     update();
   }
 
+  function showSajus(panel, data) {
+    const exercises = [
+      { name: 'Saju Ap Tchagui', gub: 10, page: 10, techniques: ['kick'],
+        description: 'Em Narani Sogui, faça Ap Tchagui nas quatro direções. A apostila indica Timiom Dul Bal Ap Tchagui no final.' },
+      { name: 'Saju Arê Maki', gub: 10, page: 10, techniques: ['low', 'punch'],
+        description: 'Em Ap Kubi, a sequência combina Arê Maki e Montong Bande Tchirigui nas quatro direções.' },
+      { name: 'Saju Monton Maki', gub: 9, page: 11, techniques: ['inside', 'punch'],
+        description: 'Em Ap Kubi, a sequência combina Monton Maki e Montong Bande Tchirigui nas quatro direções.' },
+      { name: 'Saju Olgul Maki', gub: 9, page: 11, techniques: ['high', 'punch'],
+        description: 'Em Ap Kubi, a sequência combina Olgul Maki e Montong Bande Tchirigui nas quatro direções.' }
+    ];
+    panel.innerHTML = `<h2>Sajus</h2><p>Exercícios nas quatro direções, conforme a Apostila TKD 2023.</p>
+      <div class="wt-grid">${exercises.map(exercise => `<section class="wt-item">
+        <small>${exercise.gub}º Gub · Faixa ${exercise.gub === 10 ? 'branca' : 'cinza'}</small>
+        <h3>${exercise.name}</h3><p>${exercise.description}</p>
+        <details><summary>Ver diagramas de referência</summary>
+          <p>Os desenhos ilustram as técnicas de um Poomsae. A apostila descreve o exercício sem indicar a ordem das direções.</p>
+          ${exercise.techniques.map(key => {
+            const technique = data.library.techniques[key];
+            const example = data.forms[0].moves.find(move => move.tech === key &&
+              (key !== 'punch' || move.note === 'bandae'));
+            return example ? `<p><strong>${name(technique)}</strong></p>${diagram(example, technique.apostila || technique.name)}` : '';
+          }).join('')}
+        </details>
+        <p><a href="assets/apostila.pdf#page=${exercise.page}" target="_blank" rel="noopener">Abrir apostila · página ${exercise.page}</a></p>
+      </section>`).join('')}</div>`;
+  }
+
   function render(root, data) {
     root.innerHTML = `<div class="hero"><small>WT / KUKKIWON</small><h2>Biblioteca de movimentos</h2>
       <p>Consulte as técnicas, acompanhe os Poomsae e imprima fichas de estudo.</p></div>
@@ -330,6 +358,7 @@
       root.querySelector(`[data-tab="${tab}"]`).focus();
     });
     if (tab === 'forms') showForms(panel, data);
+    else if (tab === 'saju') showSajus(panel, data);
     else if (tab === 'guide') {
       panel.innerHTML = `<section class="wt-note"><h3>Como ler os diagramas</h3>
         <p>A figura mostra a posição do corpo ao final da etapa. As pegadas mostram os pés vistos de cima.
