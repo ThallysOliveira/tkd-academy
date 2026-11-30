@@ -217,12 +217,10 @@
     };
     const video = verifiedVideos[form.slug] || form.refs.find(ref =>
       ref.kind === 'yt' && ref.url.startsWith('https://www.youtube.com/watch?v='))?.url;
-    const official = form.refs.find(ref => ref.kind === 'kuk' && ref.url.includes('boardNo='))?.url;
     const videoId = video && new URL(video).searchParams.get('v');
     return `<div class="actions wt-no-print">
       ${videoId ? `<button type="button" class="primary" id="wt-video-toggle" data-video="${escape(videoId)}" aria-controls="wt-video-player" aria-expanded="false">▶ Assistir à demonstração</button>
       <a href="${escape(video)}" target="_blank" rel="noopener">Abrir no YouTube</a>` : ''}
-      ${official ? `<a href="${escape(official)}" target="_blank" rel="noopener">Página e QR code no Kukkiwon</a>` : ''}
     </div>${videoId ? '<div class="wt-no-print" id="wt-video-player" hidden></div>' : ''}`;
   }
 
