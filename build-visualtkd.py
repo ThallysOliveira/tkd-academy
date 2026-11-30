@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
     d=json.loads(cat.read_text()); d["itf"]=[]; d["kicho"]=[]; d["itfRefs"]=[]
     cat.write_text(json.dumps(d,ensure_ascii=False))
     for p in (src/"forms").glob("*.json"):
-        if p.name.startswith(("itf-","kicho-")): p.unlink()
+        if json.loads(p.read_text()).get("slug","").startswith(("itf/","kicho/")): p.unlink()
     lib=src/"data/techniques.json"
     d=json.loads(lib.read_text())
     for group in ("stances","techniques"):
@@ -32,3 +32,15 @@ with tempfile.TemporaryDirectory() as tmp:
     links="".join('<li><a href="/visualtkd/'+s+'/">'+s+'</a></li>' for s in slugs)
     (dest/"index.html").write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>VisualTKD | TKD Academy</title><h1>VisualTKD · WT/Kukkiwon</h1><p><a href="/">Voltar à TKD Academy</a> · <a href="/visualtkd/library/">Biblioteca original</a> · <a href="/visualtkd/how-to-read/">Guia</a></p><ul>'+links+'</ul><p>VisualTKD / bgovanlu · reprodução autorizada.</p></html>')
     print("VisualTKD WT: 17 formas e biblioteca geradas")
+
+    # Native data and renderer, derived from authorized upstream.
+    source=(src/"site/library/blocks/index.html").read_text()
+    scripts=re.findall(r"<script[^>]*>([\s\S]*?)</script>",source)
+    renderer=next(s for s in scripts if "function figure(m" in s)
+    renderer=renderer[:renderer.rfind("})();")]+"window.TKDFigures={figure,feet};\n})();"
+    (dest/"renderer.js").write_text(renderer)
+    forms=[json.loads(p.read_text()) for p in (src/"forms").glob("*.json")]
+    forms=[f for f in forms if f["slug"] in slugs]
+    forms.sort(key=lambda f:slugs.index(f["slug"]))
+    data=json.loads(lib.read_text())
+    (dest/"native.json").write_text(json.dumps({"forms":forms,"library":data},ensure_ascii=False))
