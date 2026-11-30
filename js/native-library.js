@@ -1,7 +1,7 @@
 (function () {
   const tabs = {
     bases: 'Bases', blocks: 'Defesas', strikes: 'Ataques', kicks: 'Chutes',
-    surfaces: 'Mãos e pés', forms: 'Poomsae', guide: 'Guia de leitura'
+    surfaces: 'Mãos e pés', forms: 'Poomsae', history: 'História', guide: 'Guia de leitura'
   };
   const directions = {
     ga: 'frente', na: 'trás', da: 'esquerda', ra: 'direita',
@@ -32,10 +32,10 @@
     return loadData;
   }
 
-  function diagram(move, label) {
+  function diagram(move, label, options, footprint) {
     const { figure, feet } = window.TKDFigures;
-    const body = figure(move).replace(/aria-label="[^"]*"/, () => 'aria-label="' + escape(label) + '"');
-    return '<div class="wt-figure">' + body + feet(move) + '</div>';
+    const body = figure(move, options).replace(/aria-label="[^"]*"/, () => 'aria-label="' + escape(label) + '"');
+    return '<div class="wt-figure">' + body + (footprint || feet(move)) + '</div>';
   }
 
   function name(entry) {
@@ -62,7 +62,7 @@
       <a href="assets/apostila.pdf#page=${page}" target="_blank" rel="noopener">Abrir apostila · página ${page}</a></details>`;
   }
 
-  function moveCard(move, library) {
+  function moveCard(move, library, options, footprint) {
     const technique = library.techniques[move.tech];
     const position = library.stances[move.stance];
     const base = position?.see ? undefined : position;
@@ -77,8 +77,134 @@
       move.kihap && ['Comando', 'Ki Rab (Kihap · grito)']
     ].filter(Boolean);
     return `<section class="wt-item"><h3>${heading}</h3>
-      ${diagram(move, moveLabel(move, library))}<p><strong>${name({ ...technique, apostila: moveLabel(move, library) })}</strong></p>
+      ${diagram(move, moveLabel(move, library), options, footprint)}<p><strong>${name({ ...technique, apostila: moveLabel(move, library) })}</strong></p>
       <dl class="wt-details">${details.map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`).join('')}</dl></section>`;
+  }
+
+  function floorMap(form, index) {
+    const current = form.moves[index];
+    const [x, y] = form.pos[current.id];
+    const vector = window.TKDFigures.FW.DIRV[current.dir];
+    const angle = Math.atan2(vector[1], vector[0]) * 180 / Math.PI;
+    const trail = form.moves.slice(0, index + 1).map(move => form.pos[move.id].join(',')).join(' ');
+    return `<svg class="flplan" viewBox="-8 -8 116 76" role="img" aria-label="Trajeto do Poomsae">
+      <path class="floor" d="${escape(form.floor?.map || 'M4 8H96M4 30H96M4 52H96M50 8V52')}"/>
+      <polyline class="trail" points="${trail}"/>
+      <g class="dots">${form.moves.map((move, i) => {
+        const [px, py] = form.pos[move.id];
+        return `<circle data-step="${i}" cx="${px}" cy="${py}" r="${i === index ? 3.1 : 1.6}" class="${i === index ? 'you' : i < index ? 'been' : 'todo'}"><title>${escape(move.id === 'J' ? 'Preparação' : 'Movimento ' + move.id)}</title></circle>`;
+      }).join('')}</g>
+      <path d="M${x} ${y} l7.5 0" transform="rotate(${angle} ${x} ${y})" class="face"/>
+      <text class="id" x="${x}" y="${y - 6}">${escape(current.id === 'J' ? 'Preparação' : current.id)}</text>
+    </svg>`;
+  }
+
+  function carryOptions(moves, index, mode) {
+    function carries(i) {
+      if (i < 1) return false;
+      const previous = moves[i - 1];
+      const current = moves[i];
+      return current.carry !== false && !['ready', 'kick', 'skick', 'rkick', 'knee'].includes(current.stance)
+        && ['stance', 'lead', 'dir', 'view', 'face'].every(key => current[key] === previous[key]);
+    }
+    if (mode === 'carry' && carries(index)) return { fade: true, from: moves[index - 1] };
+    if (mode === 'inset' && carries(index)) return { crop: true };
+    if (mode !== 'combined') return {};
+    let start = index;
+    let end = index;
+    while (carries(start)) start--;
+    while (end + 1 < moves.length && carries(end + 1)) end++;
+    const group = moves.slice(start, end + 1);
+    return group.length > 1 ? { ghosts: group.filter(move => move !== moves[index]),
+      badges: group.map(move => ({ m: move, label: move.id, on: move === moves[index] })) } : {};
+  }
+
+  function studyControls(panel, form, library) {
+    const { moves } = form;
+    const figures = window.TKDFigures;
+    const simulation = figures.FW.simulate(moves);
+    const select = panel.querySelector('#wt-step');
+    const prev = panel.querySelector('#wt-prev');
+    const next = panel.querySelector('#wt-next');
+    const play = panel.querySelector('#wt-play');
+    const speed = panel.querySelector('#wt-speed');
+    const view = panel.querySelector('#wt-view');
+    const style = panel.querySelector('#wt-style');
+    const belt = panel.querySelector('#wt-belt');
+    const stage = panel.querySelector('#wt-step-card');
+    const board = panel.querySelector('#wt-board');
+    const boardButtons = [...board.querySelectorAll('button')];
+    const map = panel.querySelector('#wt-map');
+    let timer;
+    let touchStart;
+
+    function update(index) {
+      step = Math.max(0, Math.min(index, moves.length - 1));
+      select.value = step;
+      prev.disabled = step === 0;
+      next.disabled = step === moves.length - 1;
+      const footwork = view.value === 'feet';
+      const options = carryOptions(moves, step, style.value);
+      figures.setBelt(belt.value);
+      stage.innerHTML = moveCard(moves[step], library, options,
+        footwork ? figures.FWDRAW.glyph(simulation, step, moves) : undefined);
+      const showBoard = view.value === 'board';
+      board.hidden = !showBoard;
+      if (showBoard) boardButtons.forEach((button, i) => {
+        const move = moves[i];
+        button.innerHTML = figures.figure(move, carryOptions(moves, i, style.value)) + escape(move.id === 'J' ? 'Preparação' : move.id);
+        button.setAttribute('aria-current', i === step ? 'step' : 'false');
+      });
+      figures.setBelt('black');
+      panel.querySelector('#wt-progress').value = step + 1;
+      map.hidden = !['floor', 'feet'].includes(view.value);
+      if (!map.hidden) map.innerHTML = footwork ? figures.FWDRAW.plan(simulation, moves) : floorMap(form, step);
+      if (footwork) figures.FWDRAW.mark(map.querySelector('svg'), simulation, step);
+    }
+
+    function stop() {
+      clearInterval(timer);
+      timer = undefined;
+      play.textContent = 'Reproduzir';
+    }
+    function navigate(index) {
+      stop();
+      update(index);
+    }
+    play.onclick = () => {
+      if (timer) { stop(); return; }
+      if (step === moves.length - 1) update(0);
+      play.textContent = 'Pausar';
+      timer = setInterval(() => {
+        if (!play.isConnected || step === moves.length - 1) { stop(); return; }
+        update(step + 1);
+        if (step === moves.length - 1) stop();
+      }, Number(speed.value));
+    };
+    prev.onclick = () => navigate(step - 1);
+    next.onclick = () => navigate(step + 1);
+    select.onchange = () => navigate(Number(select.value));
+    speed.onchange = () => { if (timer) { stop(); play.click(); } };
+    view.onchange = style.onchange = belt.onchange = () => update(step);
+    map.onclick = event => {
+      const target = event.target.closest('[data-step], [data-i], [data-is]');
+      if (target) navigate(Number(target.dataset.step ?? target.dataset.i ?? target.dataset.is.split(' ')[0]));
+    };
+    boardButtons.forEach((button, index) => button.onclick = () => navigate(index));
+    stage.onpointerdown = event => { if (event.pointerType === 'touch') touchStart = event.clientX; };
+    stage.onpointerup = event => {
+      if (touchStart === undefined) return;
+      const delta = event.clientX - touchStart;
+      touchStart = undefined;
+      if (Math.abs(delta) > 45) navigate(step + (delta < 0 ? 1 : -1));
+    };
+    stage.onpointercancel = () => { touchStart = undefined; };
+    stage.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      navigate(step + (event.key === 'ArrowRight' ? 1 : -1));
+    };
+    update(step);
   }
 
   function showForms(panel, data) {
@@ -104,13 +230,25 @@
       ? `<div class="actions wt-no-print"><button id="wt-study">Voltar ao passo a passo</button>
         <button id="wt-print" class="primary">Imprimir ou salvar em PDF</button></div>
         <div class="wt-grid wt-sheet">${moves.map(move => moveCard(move, data.library)).join('')}</div>${footer}`
-      : `<div id="wt-step-card" aria-live="polite">${moveCard(moves[step], data.library)}</div>
-        <div class="actions"><button id="wt-prev">Anterior</button><button id="wt-next">Próximo</button></div>
+      : `<div class="wt-controls-row">
+          <label>Visualização <select id="wt-view"><option value="cards">Passo a passo</option><option value="board">Painel de movimentos</option><option value="floor">Trajeto no chão</option><option value="feet">Simulador de pegadas</option></select></label>
+          <label>Figuras <select id="wt-style"><option value="full">Completas</option><option value="carry">Transição de braços</option><option value="combined">Combinadas</option><option value="inset">Detalhe dos braços</option></select></label>
+          <label>Faixa da figura <select id="wt-belt"><option value="black">Preta</option><option value="white">Branca</option><option value="yellow">Amarela</option><option value="green">Verde</option><option value="blue">Azul</option><option value="red">Vermelha</option></select></label>
+        </div>
+        <div id="wt-map" class="wt-map" hidden></div>
+        <div id="wt-board" class="wt-board" hidden>${moves.map(move =>
+          `<button type="button" aria-label="${escape((move.id === 'J' ? 'Preparação' : 'Movimento ' + move.id) + ' · ' + moveLabel(move, data.library))}"></button>`).join('')}</div>
+        <div id="wt-step-card" tabindex="0" aria-label="Diagrama da etapa. Use as setas para avançar ou voltar." aria-live="polite"></div>
+        <progress id="wt-progress" max="${moves.length}" aria-label="Progresso na sequência"></progress>
+        <div class="actions"><button id="wt-prev">Anterior</button><button id="wt-play" class="primary">Reproduzir</button><button id="wt-next">Próximo</button></div>
+        <label for="wt-speed">Velocidade</label><select id="wt-speed"><option value="3000">Lenta</option><option value="1900" selected>Normal</option><option value="950">Rápida</option></select>
         <label for="wt-step">Etapa da sequência</label>
         <select id="wt-step">${moves.map((move, index) =>
           `<option value="${index}">${move.id === 'J' ? 'Preparação' : escape(move.id)} · ${escape(moveLabel(move, data.library))}</option>`
         ).join('')}</select>
-        <div class="actions"><button id="wt-study">Abrir ficha completa</button></div>`) + apostilaSequence(selected);
+        <div class="actions"><button id="wt-study">Abrir ficha completa</button></div>`) + apostilaSequence(selected) +
+      `<details class="wt-note"><summary>Vídeos e referências oficiais</summary><ul>${selected.refs.map(ref =>
+        `<li><a href="${escape(ref.url)}" target="_blank" rel="noopener">${({ yt: 'Vídeo ou canal oficial', kuk: 'Kukkiwon', wt: 'World Taekwondo' })[ref.kind] || 'Material de referência'}</a></li>`).join('')}</ul></details>`;
 
     panel.querySelector('#wt-back').onclick = () => {
       const index = data.forms.indexOf(selected);
@@ -128,20 +266,7 @@
       panel.querySelector('#wt-print').onclick = () => window.print();
       return;
     }
-    const select = panel.querySelector('#wt-step');
-    const prev = panel.querySelector('#wt-prev');
-    const next = panel.querySelector('#wt-next');
-    function update(index) {
-      step = index;
-      select.value = step;
-      prev.disabled = step === 0;
-      next.disabled = step === moves.length - 1;
-      panel.querySelector('#wt-step-card').innerHTML = moveCard(moves[step], data.library);
-    }
-    prev.onclick = () => update(step - 1);
-    next.onclick = () => update(step + 1);
-    select.onchange = () => update(Number(select.value));
-    update(step);
+    studyControls(panel, selected, data.library);
   }
 
   function showTechniques(panel, data) {
@@ -212,6 +337,11 @@
         <p>As direções têm como referência a frente do Poomsae na preparação.
         Quando um movimento tem várias ações, a ficha usa subdivisões como 8-1 e 8-2 e mantém a ordem da sequência.</p>
         <p>Na aba Poomsae, abra uma ficha completa para consultar a sequência em uma página ou salvar a versão em PDF.</p></section>`;
+     } else if (tab === 'history') {
+      panel.innerHTML = `<section class="wt-note"><h3>História das formas do Taekwondo</h3>
+        <p>O Taekwondo moderno se desenvolveu a partir de escolas coreanas conhecidas como <i>kwans</i>. As formas usadas no ensino mudaram à medida que as escolas e entidades passaram a organizar currículos próprios.</p>
+        <h3>Palgwae e Taegeuk</h3><p>As séries Palgwae e Taegeuk fazem referência aos oito trigramas. As oito formas Taegeuk organizam o estudo para as graduações coloridas no currículo Kukkiwon. A apostila da TKD Academy usa a grafia Teguk.</p>
+        <h3>Formas de faixa preta</h3><p>De Koryo a Ilyeo, cada forma tem um nome e um trajeto próprios. No módulo Poomsae, você pode consultar o desenho do trajeto e as referências oficiais de cada forma.</p></section>`;
     } else showTechniques(panel, data);
   }
 
