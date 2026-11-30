@@ -1,7 +1,7 @@
 (function () {
   const tabs = {
     bases: 'Bases', blocks: 'Defesas', strikes: 'Ataques', kicks: 'Chutes',
-    surfaces: 'Mãos e pés', forms: 'Poomsae', guide: 'Guia de leitura'
+    surfaces: 'Mãos e pés', forms: 'Poomsae', terms: 'Nomes da apostila', guide: 'Guia de leitura'
   };
   const directions = {
     ga: 'frente', na: 'trás', da: 'esquerda', ra: 'direita',
@@ -39,7 +39,27 @@
   }
 
   function name(entry) {
-    return escape(entry.pt) + ' <small lang="ko-Latn">' + escape(entry.name) + '</small>';
+    return escape(entry.apostila || entry.name) + ' <small>' + escape(entry.pt) + '</small>';
+  }
+
+  function formTitle(form) {
+    return form.apostila?.title || form.title;
+  }
+
+  function moveLabel(move, library) {
+    if (move.tech === 'punch' && move.note === 'bandae') return 'Montong Bande Thirigui';
+    if (move.tech === 'punch' && move.note === 'baro') return 'Montong Baro Thirigui';
+    const technique = library.techniques[move.tech];
+    return technique.apostila || technique.name;
+  }
+
+  function apostilaSequence(form) {
+    if (!form.apostila) return '';
+    const { page, moves } = form.apostila;
+    return `<details class="wt-note"><summary>Sequência e nomes na apostila</summary>
+      <p>A apostila agrupa algumas ações de forma diferente. Os números abaixo seguem o PDF.</p>
+      <ol>${moves.map(([number, label]) => `<li value="${escape(number)}">${escape(label)}</li>`).join('')}</ol>
+      <a href="assets/apostila.pdf#page=${page}" target="_blank" rel="noopener">Abrir apostila · página ${page}</a></details>`;
   }
 
   function moveCard(move, library) {
@@ -54,10 +74,10 @@
       side[move.lead] && [position?.see ? 'Perna da técnica' : 'Perna de referência', side[move.lead]],
       side[move.hand] && ['Mão da técnica', side[move.hand]],
       facing && ['Orientação', facing],
-      move.kihap && ['Comando', 'Kihap (grito)']
+      move.kihap && ['Comando', 'Ki Rab (Kihap · grito)']
     ].filter(Boolean);
     return `<section class="wt-item"><h3>${heading}</h3>
-      ${diagram(move, technique.pt)}<p><strong>${name(technique)}</strong></p>
+      ${diagram(move, moveLabel(move, library))}<p><strong>${name({ ...technique, apostila: moveLabel(move, library) })}</strong></p>
       <dl class="wt-details">${details.map(([key, value]) => `<dt>${key}</dt><dd>${value}</dd>`).join('')}</dl></section>`;
   }
 
@@ -65,7 +85,7 @@
     if (!selected) {
       panel.innerHTML = '<div class="wt-grid">' + data.forms.map((form, index) =>
         `<button class="wt-item wt-form" data-form="${index}"><small>${index < 8 ? 'Taegeuk' : 'Faixa preta'}</small>
-        <h3>${escape(form.title)}</h3><span lang="ko">${escape(form.ko)}</span> · ${form.movements} movimentos</button>`
+        <h3>${escape(formTitle(form))}</h3><span lang="ko">${escape(form.ko)}</span> · ${form.movements} movimentos</button>`
       ).join('') + '</div>';
       panel.querySelectorAll('[data-form]').forEach(button => button.onclick = () => {
         selected = data.forms[Number(button.dataset.form)];
@@ -76,10 +96,10 @@
       return;
     }
 
-    const { moves, title, ko, movements } = selected;
+    const { moves, ko, movements } = selected;
     const header = `<button id="wt-back">← Todos os Poomsae</button>
-      <h2 tabindex="-1">${escape(title)}</h2><p><span lang="ko">${escape(ko)}</span> · ${movements} movimentos</p>`;
-    const footer = '<p>Ao comando <strong>Baro</strong>, retorne à posição de preparação.</p>';
+      <h2 tabindex="-1">${escape(formTitle(selected))}</h2><p><span lang="ko">${escape(ko)}</span> · ${movements} movimentos</p>`;
+    const footer = '<p>Ao comando <strong>Parô</strong>, retorne à posição de preparação.</p>';
     panel.innerHTML = header + (sheet
       ? `<div class="actions wt-no-print"><button id="wt-study">Voltar ao passo a passo</button>
         <button id="wt-print" class="primary">Imprimir ou salvar em PDF</button></div>
@@ -88,9 +108,9 @@
         <div class="actions"><button id="wt-prev">Anterior</button><button id="wt-next">Próximo</button></div>
         <label for="wt-step">Etapa da sequência</label>
         <select id="wt-step">${moves.map((move, index) =>
-          `<option value="${index}">${move.id === 'J' ? 'Preparação' : escape(move.id)} · ${escape(data.library.techniques[move.tech].pt)}</option>`
+          `<option value="${index}">${move.id === 'J' ? 'Preparação' : escape(move.id)} · ${escape(moveLabel(move, data.library))}</option>`
         ).join('')}</select>
-        <div class="actions"><button id="wt-study">Abrir ficha completa</button></div>`);
+        <div class="actions"><button id="wt-study">Abrir ficha completa</button></div>`) + apostilaSequence(selected);
 
     panel.querySelector('#wt-back').onclick = () => {
       const index = data.forms.indexOf(selected);
@@ -145,14 +165,14 @@
     const results = panel.querySelector('#wt-results');
     function update() {
       const query = normalize(search.value.trim());
-      const filtered = entries.filter(([, item]) => normalize([item.pt, item.name, item.ko].join(' ')).includes(query));
+      const filtered = entries.filter(([, item]) => normalize([item.pt, item.apostila, item.aliases, item.name, item.ko].join(' ')).includes(query));
       results.innerHTML = `<p class="wt-count" role="status">${filtered.length} ${filtered.length === 1 ? 'resultado' : 'resultados'}</p>
         <div class="wt-grid">${filtered.map(([key, item]) => {
           const matches = examples.get(key) ?? [];
           const example = matches.find(({ move }) => move.view === 'side') ?? matches[0];
           return `<section class="wt-item">${example ? diagram(example.move, item.pt) : ''}
             <h3>${name(item)}</h3><p class="wt-ko" lang="ko">${escape(item.ko)}</p>
-            ${example ? `<button data-example="${escape(key)}">Ver em ${escape(example.form.title)}</button>` : ''}</section>`;
+            ${example ? `<button data-example="${escape(key)}">Ver em ${escape(formTitle(example.form))}</button>` : ''}</section>`;
         }).join('')}</div>`;
       results.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
         const matches = examples.get(button.dataset.example);
@@ -164,6 +184,28 @@
         render(root, data);
         root.querySelector('#wt-panel h2').focus();
       });
+    }
+    search.oninput = update;
+    update();
+  }
+
+  function showTerms(panel, terms) {
+    panel.innerHTML = '<label for="wt-search" class="wt-search-label">Buscar na nomenclatura da apostila</label>' +
+      '<input id="wt-search" type="search" placeholder="Ex.: Arê Maki"><div id="wt-results"></div>';
+    const search = panel.querySelector('#wt-search');
+    const results = panel.querySelector('#wt-results');
+    function update() {
+      const query = normalize(search.value.trim());
+      const groups = new Map();
+      for (const term of terms) {
+        if (!normalize([term.name, term.pt, term.group].join(' ')).includes(query)) continue;
+        if (!groups.has(term.group)) groups.set(term.group, []);
+        groups.get(term.group).push(term);
+      }
+      results.innerHTML = [...groups].map(([group, entries]) => `<section class="wt-note">
+        <h3>${escape(group)}</h3><dl>${entries.map(term => `<dt><strong>${escape(term.name)}</strong></dt>
+        <dd>${escape(term.pt)} <a href="assets/apostila.pdf#page=${term.page}" target="_blank" rel="noopener">p. ${term.page}</a></dd>`).join('')}</dl>
+      </section>`).join('') || '<p role="status">Nenhum termo encontrado.</p>';
     }
     search.oninput = update;
     update();
@@ -185,6 +227,7 @@
       root.querySelector(`[data-tab="${tab}"]`).focus();
     });
     if (tab === 'forms') showForms(panel, data);
+    else if (tab === 'terms') showTerms(panel, data.apostilaTerms);
     else if (tab === 'guide') {
       panel.innerHTML = `<section class="wt-note"><h3>Como ler os diagramas</h3>
         <p>A figura mostra a posição do corpo ao final da etapa. As pegadas mostram os pés vistos de cima.
