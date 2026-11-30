@@ -210,15 +210,44 @@
   function poomsaeVideos(form) {
     const verifiedVideos = {
       'taegeuk/7': 'https://www.youtube.com/watch?v=e9wKQiNwC-s',
-      'taegeuk/8': 'https://www.youtube.com/watch?v=XMh2bV3z_28'
+      'taegeuk/8': 'https://www.youtube.com/watch?v=XMh2bV3z_28',
+      keumgang: 'https://www.youtube.com/watch?v=CRGVSOmaQaY',
+      taebaek: 'https://www.youtube.com/watch?v=D2UeYOCpnS8',
+      pyongwon: 'https://www.youtube.com/watch?v=sa8CvBm8cPE'
     };
     const video = verifiedVideos[form.slug] || form.refs.find(ref =>
       ref.kind === 'yt' && ref.url.startsWith('https://www.youtube.com/watch?v='))?.url;
     const official = form.refs.find(ref => ref.kind === 'kuk' && ref.url.includes('boardNo='))?.url;
+    const videoId = video && new URL(video).searchParams.get('v');
     return `<div class="actions wt-no-print">
-      ${video ? `<a class="visual-link" href="${escape(video)}" target="_blank" rel="noopener">▶ Assistir à demonstração</a>` : ''}
+      ${videoId ? `<button type="button" class="primary" id="wt-video-toggle" data-video="${escape(videoId)}" aria-controls="wt-video-player" aria-expanded="false">▶ Assistir à demonstração</button>
+      <a href="${escape(video)}" target="_blank" rel="noopener">Abrir no YouTube</a>` : ''}
       ${official ? `<a href="${escape(official)}" target="_blank" rel="noopener">Página e QR code no Kukkiwon</a>` : ''}
-    </div>`;
+    </div>${videoId ? '<div class="wt-no-print" id="wt-video-player" hidden></div>' : ''}`;
+  }
+
+  function bindVideo(panel, form) {
+    const toggle = panel.querySelector('#wt-video-toggle');
+    if (!toggle) return;
+    const player = panel.querySelector('#wt-video-player');
+    toggle.onclick = () => {
+      if (!player.hidden) {
+        player.replaceChildren();
+        player.hidden = true;
+      } else {
+        const frame = document.createElement('iframe');
+        frame.title = 'Demonstração de ' + formTitle(form);
+        frame.style.cssText = 'display:block;width:100%;height:auto;min-height:200px;aspect-ratio:16/9;border:0;margin:12px 0';
+        frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        frame.allowFullscreen = true;
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(toggle.dataset.video) + '?autoplay=1';
+        player.replaceChildren(frame);
+        player.hidden = false;
+      }
+      toggle.setAttribute('aria-expanded', String(!player.hidden));
+      toggle.textContent = player.hidden ? '▶ Assistir à demonstração' : 'Fechar vídeo';
+    };
   }
 
   function showForms(panel, data) {
@@ -264,6 +293,7 @@
       `<details class="wt-note"><summary>Vídeos e referências oficiais</summary><ul>${selected.refs.map(ref =>
         `<li><a href="${escape(ref.url)}" target="_blank" rel="noopener">${({ yt: 'Vídeo ou canal oficial', kuk: 'Kukkiwon', wt: 'World Taekwondo' })[ref.kind] || 'Material de referência'}</a></li>`).join('')}</ul></details>`;
 
+    bindVideo(panel, selected);
     panel.querySelector('#wt-back').onclick = () => {
       const index = data.forms.indexOf(selected);
       selected = undefined;
