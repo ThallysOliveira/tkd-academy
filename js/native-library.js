@@ -1,7 +1,7 @@
 (function () {
   const tabs = {
     bases: 'Bases', blocks: 'Defesas', strikes: 'Ataques', kicks: 'Chutes',
-    surfaces: 'Mãos e pés', forms: 'Poomsae', terms: 'Nomes da apostila', guide: 'Guia de leitura'
+    surfaces: 'Mãos e pés', forms: 'Poomsae', guide: 'Guia de leitura'
   };
   const directions = {
     ga: 'frente', na: 'trás', da: 'esquerda', ra: 'direita',
@@ -189,28 +189,6 @@
     update();
   }
 
-  function showTerms(panel, terms) {
-    panel.innerHTML = '<label for="wt-search" class="wt-search-label">Buscar na nomenclatura da apostila</label>' +
-      '<input id="wt-search" type="search" placeholder="Ex.: Arê Maki"><div id="wt-results"></div>';
-    const search = panel.querySelector('#wt-search');
-    const results = panel.querySelector('#wt-results');
-    function update() {
-      const query = normalize(search.value.trim());
-      const groups = new Map();
-      for (const term of terms) {
-        if (!normalize([term.name, term.pt, term.group].join(' ')).includes(query)) continue;
-        if (!groups.has(term.group)) groups.set(term.group, []);
-        groups.get(term.group).push(term);
-      }
-      results.innerHTML = [...groups].map(([group, entries]) => `<section class="wt-note">
-        <h3>${escape(group)}</h3><dl>${entries.map(term => `<dt><strong>${escape(term.name)}</strong></dt>
-        <dd>${escape(term.pt)} <a href="assets/apostila.pdf#page=${term.page}" target="_blank" rel="noopener">p. ${term.page}</a></dd>`).join('')}</dl>
-      </section>`).join('') || '<p role="status">Nenhum termo encontrado.</p>';
-    }
-    search.oninput = update;
-    update();
-  }
-
   function render(root, data) {
     root.innerHTML = `<div class="hero"><small>WT / KUKKIWON</small><h2>Biblioteca de movimentos</h2>
       <p>Consulte as técnicas, acompanhe os Poomsae e imprima fichas de estudo.</p></div>
@@ -227,7 +205,6 @@
       root.querySelector(`[data-tab="${tab}"]`).focus();
     });
     if (tab === 'forms') showForms(panel, data);
-    else if (tab === 'terms') showTerms(panel, data.apostilaTerms);
     else if (tab === 'guide') {
       panel.innerHTML = `<section class="wt-note"><h3>Como ler os diagramas</h3>
         <p>A figura mostra a posição do corpo ao final da etapa. As pegadas mostram os pés vistos de cima.
