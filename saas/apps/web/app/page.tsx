@@ -54,8 +54,9 @@ export default function Home() {
         <section id="gestao" className="mt-8 scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-7" aria-labelledby="management-title">
           <h2 id="management-title" className="text-xl font-bold">Gestão da academia</h2>
           <p className="mt-2 max-w-2xl leading-relaxed text-slate-600">
-            A API de cadastro e listagem de alunos está em desenvolvimento. O acesso ao painel será liberado quando o login e a tela de gestão estiverem disponíveis.
+            Entre com sua conta para consultar as academias vinculadas ao seu perfil.
           </p>
+          <a href="/gestao" className="mt-4 inline-flex rounded-xl bg-[#14243b] px-5 py-3 font-bold text-white">Acessar gestão</a>
         </section>
       </main>
       <footer className="mx-auto max-w-6xl px-5 pb-8 text-sm text-slate-600 sm:px-8">TKD Academy · Thallys Oliveira</footer>
