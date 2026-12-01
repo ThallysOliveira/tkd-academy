@@ -20,23 +20,39 @@ function liveQuiz() {
       <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
       <label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
-      <button class="primary">Criar sala</button>
+      <small>A graduação inclui a teoria geral.</small><p data-available role="status"></p><button class="primary">Criar sala</button>
     </form>`;
     const form=hostPanel.querySelector('form');
+    const button=form.querySelector('button');
+    let creating=false;
+    function availableQuestions() {
+      const values=new FormData(form);
+      return quizPool({g:Number(values.get('gub')),subject:values.get('subject'),
+        topic:'grade-and-theory',mode:'obj',level:values.get('level')})
+        .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a));
+    }
+    function updateAvailability() {
+      const count=availableQuestions().length;
+      button.disabled=creating||!count;
+      form.querySelector('[data-available]').textContent=count
+        ? count+' questões objetivas disponíveis.'
+        : 'Sem questões objetivas nesta combinação. Selecione Todos os níveis ou Todas as graduações.';
+    }
+    form.addEventListener('change',updateAvailability);
+    updateAvailability();
     form.onsubmit=async event=>{
       event.preventDefault();
-      const button=form.querySelector('button');
-      button.disabled=true;
+      if(creating) return;
+      creating=true;
+      updateAvailability();
       try {
-        const values=new FormData(form),g=Number(values.get('gub'));
-        const questions=shuffle(quizPool({g,subject:values.get('subject'),topic:g?'specific':'',mode:'obj',level:values.get('level')}))
-          .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a)).slice(0,Number(values.get('count')))
+        const questions=shuffle(availableQuestions()).slice(0,Number(form.elements.count.value))
           .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};});
         if(!questions.length) throw Error('Nenhuma questão objetiva para esta seleção.');
         const result=await rpc('create',{questions});
         connect(result.code,result.host_token,true);
       } catch(error) { status.textContent=error.message; }
-      finally { button.disabled=false; }
+      finally { creating=false; updateAvailability(); }
     };
   }
   const join=root.querySelector('[data-join]');
