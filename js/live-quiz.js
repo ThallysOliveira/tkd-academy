@@ -2,7 +2,7 @@ function liveQuiz() {
   const root=document.createElement('section');
   root.className='live-quiz';
   app.replaceChildren(root);
-  root.innerHTML=`<h2>Simulado em turma</h2>
+  root.innerHTML=`<div class="quiz-banner"><h2>Simulado em turma</h2></div>
     <div class="quiz-room-setup"><section class="quiz-panel"><h3>Entrar em uma sala</h3><form data-join>
       <label>Código da sala<input name="code" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"></label>
       <label>Apelido<input name="nickname" required maxlength="24" autocomplete="off"></label>
@@ -73,22 +73,36 @@ function liveQuiz() {
     const room=root.querySelector('[data-room]');
     room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
-    let busy=false,last='';
+    let busy=false,last='', audioStep='';
     function draw(state) {
       const fingerprint=JSON.stringify(state);
       if(fingerprint===last) return;
       last=fingerprint;
       const question=state.question;
       const labels={lobby:'Iniciar simulado',question:'Mostrar gabarito',reveal:state.step+1===state.total?'Encerrar simulado':'Próxima questão'};
+      const stage=state.step+':'+state.phase;
+      const sameQuestion=audioStep===stage;
+      const previousAudio=sameQuestion?view.querySelector('.quiz-audio'):null;
+      audioStep=stage;
       view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
         ${state.phase==='finished'?'<h3>Resultado final</h3>':''}
-        ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3>${esc(question.title)}</h3>
+        ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3 data-live-question>${esc(question.title)}</h3>
           ${state.phase==='question'&&!host&&state.choice===null?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
           ${state.phase==='question'&&!host&&state.choice!==null?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc(question.choices[question.correct])+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance>'+labels[state.phase]+'</button>':''}`;
+      const title=view.querySelector('[data-live-question]');
+      if(title) {
+        if(!sameQuestion) setQuizAudioQuestion(title);
+        else activeQuizQuestion=title;
+        title.after(previousAudio||(
+          state.phase==='reveal'
+            ? quizAudio(question.title+'. Resposta correta: '+question.choices[question.correct]+'. '+(question.explanation||''))
+            : quizAudio(question.title,question.choices)
+        ));
+      }
       for(const button of view.querySelectorAll('[data-answer]')) {
         button.onclick=()=>refresh('answer',{step:state.step,choice:Number(button.dataset.answer)});
       }
