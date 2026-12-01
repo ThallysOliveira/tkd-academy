@@ -1,6 +1,6 @@
 // Cache only explicitly listed public study files. Never cache auth/API responses.
-const CACHE='tkda-study-v16';
-const FILES=["/","/css/style.css?v=admin12","/css/oral-exam.css","/js/data.js?v=832","/js/quiz.js?v=content13","/js/learning.js?v=3","/js/study-search.js?v=5","/js/platform.js?v=learning8","/visualtkd/renderer.js","/js/native-library.js?v=7","/js/oral-exam.js?v=3","/js/install.js?v=3","/js/account.js?v=content13","/js/study-posts.js?v=5","/js/staff-panel.js?v=3","/js/navigation.js?v=1","/js/managed-content.js?v=1","/js/content-admin.js?v=1","/js/study-info.js?v=1","/js/study-maintenance.js?v=1","/assets/app-icon.svg","/manifest.webmanifest","/visualtkd/native.json","/assets/apostila.pdf"];
+const CACHE='tkda-study-v17';
+const FILES=["/","/css/style.css?v=admin12","/css/oral-exam.css","/js/data.js?v=832","/js/quiz.js?v=content13","/js/learning.js?v=3","/js/study-search.js?v=6","/js/platform.js?v=learning8","/visualtkd/renderer.js","/js/native-library.js?v=7","/js/oral-exam.js?v=3","/js/install.js?v=3","/js/account.js?v=content13","/js/study-posts.js?v=5","/js/staff-panel.js?v=3","/js/navigation.js?v=1","/js/managed-content.js?v=1","/js/content-admin.js?v=1","/js/study-info.js?v=1","/js/study-maintenance.js?v=1","/assets/app-icon.svg","/manifest.webmanifest","/visualtkd/native.json","/assets/apostila.pdf"];
 const allowed=new Set(FILES);
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES.map(x=>new Request(x,{cache:'reload'})));})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('tkda-study-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
