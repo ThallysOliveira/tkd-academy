@@ -271,7 +271,7 @@
     const header = `<button id="wt-back">← Todos os Poomsae</button>
       <h2 tabindex="-1">${escape(formTitle(selected))}</h2><p><span lang="ko">${escape(ko)}</span> · ${movements} movimentos</p>`;
     const footer = '<p>Ao comando <strong>Parô</strong>, retorne à posição de preparação.</p>';
-    panel.innerHTML = header + poomsaeVideos(selected) + (sheet
+    panel.innerHTML = header + '<button id="wt-captures" class="wt-no-print">Capturas relacionadas</button>' + poomsaeVideos(selected) + (sheet
       ? `<div class="actions wt-no-print"><button id="wt-study">Voltar ao passo a passo</button>
         <button id="wt-print" class="primary">Imprimir ou salvar em PDF</button></div>
         <div class="wt-grid wt-sheet">${moves.map(move => moveCard(move, data.library)).join('')}</div>${footer}`
@@ -296,6 +296,7 @@
         `<li><a href="${escape(ref.url)}" target="_blank" rel="noopener">${({ yt: 'Vídeo ou canal oficial', kuk: 'Kukkiwon', wt: 'World Taekwondo' })[ref.kind] || 'Material de referência'}</a></li>`).join('')}</ul></details>`;
 
     bindVideo(panel, selected);
+    panel.querySelector('#wt-captures').onclick=()=>motionCatalog('form:'+selected.slug);
     panel.querySelector('#wt-back').onclick = () => {
       const index = data.forms.indexOf(selected);
       selected = undefined;
