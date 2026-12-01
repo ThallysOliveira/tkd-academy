@@ -1,0 +1,13 @@
+begin;
+alter table public.study_attempts add column errors jsonb not null default '[]'::jsonb check(jsonb_typeof(errors)='array' and octet_length(errors::text)<=524288);
+grant insert(errors) on public.study_attempts to authenticated;
+create table public.study_cards(user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,question_key text not null check(char_length(question_key) between 1 and 1024),due_at timestamptz not null,streak smallint not null check(streak between 0 and 12),updated_at timestamptz not null,primary key(user_id,question_key));
+alter table public.study_cards enable row level security;
+revoke all on public.study_cards from anon,authenticated;
+grant select on public.study_cards to authenticated;
+grant insert(question_key,due_at,streak,updated_at) on public.study_cards to authenticated;
+grant update(due_at,streak,updated_at) on public.study_cards to authenticated;
+create policy own_cards_read on public.study_cards for select to authenticated using(user_id=(select auth.uid()));
+create policy own_cards_insert on public.study_cards for insert to authenticated with check(user_id=(select auth.uid()));
+create policy own_cards_update on public.study_cards for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
+commit;
