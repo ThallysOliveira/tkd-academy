@@ -1,0 +1,10 @@
+begin;
+create table public.study_preferences(user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, preference_key text not null check(char_length(preference_key) between 1 and 1024), value jsonb not null check(octet_length(value::text)<=20000), updated_at timestamptz not null default now(), primary key(user_id,preference_key));
+alter table public.study_preferences enable row level security;
+revoke all on public.study_preferences from anon,authenticated;
+grant select on public.study_preferences to authenticated;
+grant insert(preference_key,value,updated_at),update(value,updated_at) on public.study_preferences to authenticated;
+create policy own_preferences_read on public.study_preferences for select to authenticated using(user_id=(select auth.uid()));
+create policy own_preferences_insert on public.study_preferences for insert to authenticated with check(user_id=(select auth.uid()));
+create policy own_preferences_update on public.study_preferences for update to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
+commit;
