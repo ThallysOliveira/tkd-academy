@@ -10,8 +10,53 @@ const userId=()=>session?.user?.id||null;
 const storeKey=k=>'tkda-'+(userId()?userId()+'-':'')+k;
 const local=(k,d)=>{try{return JSON.parse(localStorage.getItem(storeKey(k)))??d}catch{return d}};
 const setLocal=(k,v)=>localStorage.setItem(storeKey(k),JSON.stringify(v));
-async function req(path,options={},token=null){const r=await fetch(base+path,{...options,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{d=raw}if(!r.ok)throw new Error(d?.msg||d?.message||d?.error_description||d?.error||'Falha de comunicação ('+r.status+').');return d;}
-async function access(){if(!session)throw new Error('Entre na sua conta.');if(session.expires_at>Date.now()/1000+60)return session.access_token;if(!refreshTask){const old=session;refreshTask=req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:old.refresh_token})}).then(s=>{if(session!==old)throw new Error('Sessão alterada.');persist(s);return s.access_token}).finally(()=>refreshTask=null);}return refreshTask;}
+async function req(path,options={},token=null){const r=await fetch(base+path,{...options,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{d=raw}if(!r.ok){const error=new Error(d?.msg||d?.message||d?.error_description||d?.error||'Falha de comunicação ('+r.status+').');error.code=d?.error_code||d?.code;error.status=r.status;throw error;}return d;}
+async function access() {
+  if(!session) throw new Error('Entre na sua conta.');
+  if(session.expires_at>Date.now()/1000+60) return session.access_token;
+  if(!refreshTask) {
+    const old=session;
+    const latest=()=>{
+      try {
+        const saved=JSON.parse(localStorage.getItem(sessionKey)||'null');
+        return saved?.user?.id===old.user?.id && saved.refresh_token &&
+          saved.refresh_token!==old.refresh_token ? saved : null;
+      } catch { return null; }
+    };
+    const refresh=async()=>{
+      if(session!==old) throw new Error('Sessão alterada.');
+      const newer=latest();
+      if(newer && newer.expires_at>Date.now()/1000+60) {
+        session=newer;
+        return newer.access_token;
+      }
+      try {
+        const updated=await req('/auth/v1/token?grant_type=refresh_token',{
+          method:'POST',body:JSON.stringify({refresh_token:(newer||old).refresh_token})
+        });
+        if(session!==old) throw new Error('Sessão alterada.');
+        persist(updated);
+        return updated.access_token;
+      } catch(error) {
+        if(session!==old || !['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired'].includes(error.code) &&
+          !([400,401].includes(error.status)&&/invalid refresh token|refresh token not found/i.test(error.message))) throw error;
+        const recovered=latest();
+        if(recovered && recovered.expires_at>Date.now()/1000+60) {
+          session=recovered;
+          return recovered.access_token;
+        }
+        const accountOpen=!!document.getElementById('logout-cloud');
+        sessionStorage.removeItem('tkda-recovery-pending');
+        persist(null);
+        const message='Sua sessão expirou. Entre novamente para acessar sua conta.';
+        if(accountOpen) { render(); status(message); }
+        throw new Error(message);
+      }
+    };
+    refreshTask=(navigator.locks?.request('tkda-cloud-refresh',refresh)||refresh()).finally(()=>{refreshTask=null;});
+  }
+  return refreshTask;
+}
 async function rest(path,options={}){const uid=userId(),token=await access();if(uid!==userId())throw Error('Sessão alterada.');return req('/rest/v1/'+path,options,token);}
 function updateNav(){const b=document.getElementById('account-nav');if(b)b.textContent=session?'Minha conta':'Entrar / Criar conta';const p=document.getElementById('staff-nav');if(p){p.hidden=true;const uid=userId();if(uid)rest('staff_roles?user_id=eq.'+encodeURIComponent(uid)+'&select=role').then(rows=>{if(uid===userId()&&['admin','instructor'].includes(rows[0]?.role)){p.hidden=false;p.textContent=rows[0].role==='admin'?'Painel administrativo':'Painel do instrutor';}}).catch(console.warn);}}
 function status(msg){const el=document.getElementById('account-status');if(el)el.textContent=msg;}
