@@ -16,15 +16,79 @@ function liveQuiz() {
   };
   const hostPanel=root.querySelector('[data-host]');
   {
-    hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
+    hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Montagem<select name="assembly"><option value="auto">Sortear perguntas</option><option value="manual">Escolher ou criar perguntas</option></select></label><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
       ${quizThemePicker()}
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
-      <label>Formato<select name="format"><option value="obj">Só alternativas</option><option value="mix">Misto</option><option value="open">Só abertas</option></select></label><label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
-      <small>A graduação inclui a teoria geral.</small><p data-available role="status"></p><button class="primary">Criar sala</button>
+      <label>Formato<select name="format"><option value="obj">Só alternativas</option><option value="mix">Misto</option><option value="open">Só abertas</option></select></label><label data-auto-count>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
+      <small>A graduação inclui a teoria geral.</small><p data-available role="status"></p><div data-builder hidden class="live-question-builder">
+        <label>Buscar no banco<input type="search" data-bank-search placeholder="Digite parte da pergunta"></label>
+        <div data-bank-list></div>
+        <details><summary>Criar uma pergunta</summary>
+          <label>Tipo<select data-custom-format><option value="open">Aberta</option><option value="obj">Alternativas</option></select></label>
+          <label>Pergunta<textarea data-custom-title maxlength="500"></textarea></label>
+          <label data-sample-label>Resposta esperada<textarea data-custom-sample maxlength="500"></textarea></label>
+          <div data-custom-options hidden>
+            ${['A','B','C','D'].map(letter=>'<label>Alternativa '+letter+'<input data-custom-choice maxlength="200"></label>').join('')}
+            <label>Alternativa correta<select data-custom-correct>${['A','B','C','D'].map((letter,i)=>'<option value="'+i+'">'+letter+'</option>').join('')}</select></label>
+          </div>
+          <button type="button" data-add-custom>Adicionar pergunta</button>
+        </details>
+        <h4>Perguntas da sala</h4><ol data-selected></ol><p data-builder-message role="status"></p>
+      </div><button type="submit" class="primary">Criar sala</button>
     </form>`;
     const form=hostPanel.querySelector('form');
-    const button=form.querySelector('button');
+    const button=form.querySelector('[type=submit]');
     let creating=false;
+    const selected=[];
+    const builder=form.querySelector('[data-builder]');
+    const message=builder.querySelector('[data-builder-message]');
+    const manual=()=>form.elements.assembly.value==='manual';
+    const customFormat=builder.querySelector('[data-custom-format]');
+    function packQuestion(x,format,index) {
+      const open=format==='open'||(format==='mix'&&(index%2===0||!x.opts?.includes(x.a)));
+      const base={title:x.q,explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};
+      if(open) return {...base,format:'open',sample:x.a};
+      const choices=shuffle(x.opts);
+      return {...base,choices,correct:choices.indexOf(x.a)};
+    }
+    function renderSelected() {
+      const list=builder.querySelector('[data-selected]');
+      list.innerHTML=selected.map(({question},i)=>'<li>'+esc(question.title)+' <button type="button" data-remove="'+i+'">Remover</button></li>').join('');
+      for(const control of list.querySelectorAll('[data-remove]')) control.onclick=()=>{
+        selected.splice(Number(control.dataset.remove),1);
+        updateAvailability();
+      };
+    }
+    function addQuestion(question,key) {
+      if(selected.length>=20) { message.textContent='A sala pode ter até 20 perguntas.'; return false; }
+      if(selected.some(item=>item.key===key)) { message.textContent='Essa pergunta já foi adicionada.'; return false; }
+      selected.push({question,key});
+      message.textContent='Pergunta adicionada.';
+      updateAvailability();
+      return true;
+    }
+    customFormat.onchange=()=>{
+      const open=customFormat.value==='open';
+      builder.querySelector('[data-sample-label]').style.display=open?'':'none';
+      builder.querySelector('[data-custom-options]').hidden=open;
+    };
+    builder.querySelector('[data-add-custom]').onclick=()=>{
+      const title=builder.querySelector('[data-custom-title]'), sample=builder.querySelector('[data-custom-sample]');
+      const inputs=[...builder.querySelectorAll('[data-custom-choice]')];
+      const choices=inputs.map(input=>input.value.trim());
+      const open=customFormat.value==='open';
+      if(!title.value.trim() || (open?!sample.value.trim():choices.some(choice=>!choice)||new Set(choices).size!==4)) {
+        message.textContent=open?'Informe a pergunta e a resposta esperada.':'Informe a pergunta e quatro alternativas diferentes.';
+        return;
+      }
+      const base={title:title.value.trim()};
+      const question=open?{...base,format:'open',sample:sample.value.trim()}:
+        {...base,choices,correct:Number(builder.querySelector('[data-custom-correct]').value)};
+      if(addQuestion(question,base.title.trim().toLowerCase())) {
+        title.value=''; sample.value=''; inputs.forEach(input=>input.value='');
+      }
+    };
+    builder.querySelector('[data-bank-search]').oninput=updateAvailability;
     function availableQuestions() {
       const values=new FormData(form);
       return quizPool({g:Number(values.get('gub')),subjects:selectedQuizThemes(form),
@@ -32,7 +96,28 @@ function liveQuiz() {
         .filter(x=>values.get('format')!=='obj'||(Array.isArray(x.opts)&&x.opts.includes(x.a)));
     }
     function updateAvailability() {
-      const count=availableQuestions().length;
+      const available=availableQuestions();
+      const isManual=manual();
+      builder.hidden=!isManual;
+      form.querySelector('[data-auto-count]').style.display=isManual?'none':'';
+      form.elements.count.disabled=isManual;
+      if(isManual) {
+        const search=normalizeStudy(builder.querySelector('[data-bank-search]').value.trim());
+        const results=available.filter(x=>normalizeStudy(x.q).includes(search)&&!selected.some(item=>item.key===x.q.trim().toLowerCase()));
+        const visible=results.slice(0,12);
+        const list=builder.querySelector('[data-bank-list]');
+        list.innerHTML='<p>'+results.length+' encontradas'+(results.length>12?' · refine a busca para ver outras':'')+'</p>'+
+          visible.map((x,i)=>'<p>'+esc(x.q)+' <button type="button" data-add-bank="'+i+'">Adicionar</button></p>').join('');
+        for(const control of list.querySelectorAll('[data-add-bank]')) control.onclick=()=>{
+          const x=visible[Number(control.dataset.addBank)];
+          addQuestion(packQuestion(x,form.elements.format.value,selected.length),x.q.trim().toLowerCase());
+        };
+        renderSelected();
+        button.disabled=creating||!selected.length;
+        form.querySelector('[data-available]').textContent=selected.length+' de 20 perguntas adicionadas.';
+        return;
+      }
+      const count=available.length;
       button.disabled=creating||!count;
       form.querySelector('[data-available]').textContent=count
         ? count+' questões disponíveis.'
@@ -46,15 +131,9 @@ function liveQuiz() {
       creating=true;
       updateAvailability();
       try {
-        const questions=shuffle(availableQuestions()).slice(0,Number(form.elements.count.value))
-          .map((x,i)=>{
-            const format=form.elements.format.value;
-            const open=format==='open'||(format==='mix'&&(i%2===0||!x.opts?.includes(x.a)));
-            const base={title:x.q,explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};
-            if(open) return {...base,format:'open',sample:x.a};
-            const choices=shuffle(x.opts);
-            return {...base,choices,correct:choices.indexOf(x.a)};
-          });
+        const questions=manual()?selected.map(item=>item.question):
+          shuffle(availableQuestions()).slice(0,Number(form.elements.count.value))
+            .map((x,i)=>packQuestion(x,form.elements.format.value,i));
         if(!questions.length) throw Error('Nenhuma questão para esta seleção.');
         const result=await rpc('create',{questions});
         connect(result.code,result.host_token,true);
@@ -80,6 +159,22 @@ function liveQuiz() {
     const room=root.querySelector('[data-room]');
     room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
+    function exportReport(state) {
+      const csvCell=value=>{
+        const raw=String(value??'');
+        const safe=/^\s*[=+\-@\t\r]/.test(raw)?"'"+raw:raw;
+        return '"'+safe.replaceAll('"','""')+'"';
+      };
+      const rows=[['Sala','Participante','Acertos','Total de questões','Aproveitamento (%)'],
+        ...(state.ranking||[]).map(row=>[code,row.nickname,row.score,state.total,Math.round(100*row.score/state.total)])];
+      const file=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+      const url=URL.createObjectURL(file);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='resultado-tkd-'+code+'.csv';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
     let busy=false,last='', audioStep='';
     function draw(state) {
       const fingerprint=JSON.stringify(state);
@@ -113,6 +208,7 @@ function liveQuiz() {
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
         ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
+        ${host&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Exportar relatório CSV</button>':''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
@@ -138,6 +234,8 @@ function liveQuiz() {
       for(const button of view.querySelectorAll('[data-grade]')) {
         button.onclick=()=>refresh('grade',{step:state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
+      const report=view.querySelector('[data-export-report]');
+      if(report) report.onclick=()=>exportReport(state);
       const advance=view.querySelector('[data-advance]');
       if(advance) advance.onclick=()=>refresh('advance',{step:state.step,phase:state.phase});
     }
