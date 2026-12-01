@@ -41,9 +41,10 @@
       stopAudio();
       const correct = responses.filter(response => response.correct).length;
       const independent = responses.filter(response => response.correct && !response.assisted).length;
+      try { saveStudyAttempt({id:crypto.randomUUID(),date:new Date().toISOString(),g:10,subject:'Prova oral e visual — acertos sem ajuda',mode:'oral',score:independent,total:questions.length,errors:[]}); } catch(e) { console.warn('Não foi possível registrar a prova oral',e); }
       dialog.innerHTML = `<h2>Prova concluída</h2><p>Entregue o dispositivo à professora.</p>
         <details><summary>Ver correção · professora</summary>
-          <p><strong>${correct} de ${questions.length} acertos</strong> · ${independent} sem ajuda</p>
+          <p><strong>${correct} de ${questions.length} acertos</strong> · ${independent} sem ajuda</p><p>O histórico considera os acertos sem ajuda.</p>
           <ol class="oral-results">${responses.map((response, i) => `<li>${questions[i].text}
             <br><strong>${response.correct ? 'Acertou' : 'Errou'}</strong> · ${response.assisted ? 'Com ajuda' : 'Sem ajuda'}
             </li>`).join('')}</ol>
