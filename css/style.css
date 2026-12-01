@@ -240,3 +240,17 @@ body.menu-open{overflow:hidden}main{width:min(100%,1120px);max-width:1120px;marg
 .live-roster-list li { padding:6px 0; font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
 .live-roster-list li + li { border-top:1px solid var(--line); }
 #app .live-quiz strong.live-name { display:inline; font-size:13px; overflow-wrap:anywhere; }
+
+@media (max-width: 600px) {
+  #app .live-question-builder :is([data-add-bank], [data-add-custom], [data-remove]) {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 13px;
+    line-height: 1.2;
+    border-radius: 8px;
+    vertical-align: middle;
+  }
+}
