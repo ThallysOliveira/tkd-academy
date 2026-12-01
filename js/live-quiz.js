@@ -1,3 +1,22 @@
+function individualResultRows(questions) {
+  return questions.map((question,index)=>{
+    const result=question.correct===true?'Correta':question.correct===false?'Incorreta':'Sem resposta';
+    return '<section class="tile"><h3>Questão '+(index+1)+' · '+result+'</h3>'+
+      '<p>'+esc(question.title)+'</p><p><strong>Sua resposta</strong> '+esc(question.response??'Não enviada')+'</p>'+
+      '<p><strong>Resposta esperada</strong> '+esc(question.expected??'')+'</p></section>';
+  }).join('');
+}
+
+function liveQuizFinalResult(state,host) {
+  if(host) return '<h3>Resultado final</h3><p>Sessão encerrada. Cada participante já pode consultar e salvar seu resultado individual.</p>';
+  const result=state.report;
+  if(!result) return '<h3>Resultado final</h3><p>Resultado individual indisponível para esta sessão.</p>';
+  const score=result.questions.filter(question=>question.correct===true).length;
+  return '<h3>Resultado final</h3><p><strong>'+esc(result.nickname)+'</strong> · '+score+' de '+result.questions.length+' acertos</p>'+
+    '<button type="button" class="primary" data-export-report>Salvar meu relatório em PDF</button>'+
+    individualResultRows(result.questions);
+}
+
 function liveQuiz() {
   const root=document.createElement('section');
   root.className='live-quiz';
@@ -168,11 +187,7 @@ function liveQuiz() {
       report.opener=null;
       const {nickname,questions}=state.report;
       const score=questions.filter(question=>question.correct===true).length;
-      const rows=questions.map((question,index)=>
-        '<section><h2>Questão '+(index+1)+' · '+(question.correct===true?'Correta':question.correct===false?'Incorreta':'Sem resposta')+'</h2>'+
-        '<p>'+esc(question.title)+'</p><p><strong>Sua resposta</strong> '+esc(question.response??'Não enviada')+'</p>'+
-        '<p><strong>Resposta esperada</strong> '+esc(question.expected??'')+'</p></section>'
-      ).join('');
+      const rows=individualResultRows(questions);
       report.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1"><title>TKD Academy · Sala ${esc(code)}</title>
         <style>
@@ -180,7 +195,7 @@ function liveQuiz() {
           body { max-width:760px; margin:24px auto; padding:0 16px; font:15px system-ui,sans-serif; color:#14243b; }
           h1 { margin-bottom:4px; }
           section { break-inside:avoid; border-top:1px solid #cbd5e1; padding:8px 0; overflow-wrap:anywhere; }
-          h2 { font-size:16px; }
+          h2,h3 { font-size:16px; }
           button { padding:12px 16px; font:inherit; }
           @media print { body { margin:0; padding:0; } button { display:none; } }
         </style></head><body><h1>Relatório individual do simulado</h1>
@@ -208,7 +223,7 @@ function liveQuiz() {
       const pending=state.responses?.some(response=>response.graded===null);
       view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
-        ${state.phase==='finished'?'<h3>Resultado final</h3>':''}
+        ${state.phase==='finished'?liveQuizFinalResult(state,host):''}
         ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3 data-live-question>${esc(question.title)}</h3>
           ${state.phase==='question'&&!host&&!(state.submitted ?? state.choice!==null)&&question.format!=='open'?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
           ${state.phase==='question'&&!host&&(state.submitted ?? state.choice!==null)?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
@@ -225,7 +240,6 @@ function liveQuiz() {
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
         ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
-        ${state.report&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Salvar meu relatório em PDF</button>':''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
