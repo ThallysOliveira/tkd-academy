@@ -166,23 +166,27 @@ function liveQuiz() {
         return;
       }
       report.opener=null;
-      const rows=(state.ranking||[]).map(row=>'<tr><th scope="row">'+esc(row.nickname)+'</th><td>'+
-        Number(row.score)+'</td><td>'+Math.round(100*row.score/state.total)+'%</td></tr>').join('');
+      const {nickname,questions}=state.report;
+      const score=questions.filter(question=>question.correct===true).length;
+      const rows=questions.map((question,index)=>
+        '<section><h2>Questão '+(index+1)+' · '+(question.correct===true?'Correta':question.correct===false?'Incorreta':'Sem resposta')+'</h2>'+
+        '<p>'+esc(question.title)+'</p><p><strong>Sua resposta</strong> '+esc(question.response??'Não enviada')+'</p>'+
+        '<p><strong>Resposta esperada</strong> '+esc(question.expected??'')+'</p></section>'
+      ).join('');
       report.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1"><title>TKD Academy · Sala ${esc(code)}</title>
         <style>
           @page { size:A4; margin:16mm; }
           body { max-width:760px; margin:24px auto; padding:0 16px; font:15px system-ui,sans-serif; color:#14243b; }
           h1 { margin-bottom:4px; }
-          table { width:100%; border-collapse:collapse; margin:20px 0; }
-          th,td { border-bottom:1px solid #cbd5e1; padding:10px 6px; text-align:left; overflow-wrap:anywhere; }
-          tr { break-inside:avoid; }
+          section { break-inside:avoid; border-top:1px solid #cbd5e1; padding:8px 0; overflow-wrap:anywhere; }
+          h2 { font-size:16px; }
           button { padding:12px 16px; font:inherit; }
           @media print { body { margin:0; padding:0; } button { display:none; } }
-        </style></head><body><h1>Resultado do simulado em turma</h1>
+        </style></head><body><h1>Relatório individual do simulado</h1>
         <p>TKD Academy · Sala ${esc(code)} · ${Number(state.total)} questões</p>
-        <table><thead><tr><th scope="col">Participante</th><th scope="col">Acertos</th><th scope="col">Aproveitamento</th></tr></thead>
-        <tbody>${rows||'<tr><td colspan="3">Nenhum participante.</td></tr>'}</tbody></table>
+        <p><strong>${esc(nickname)}</strong> · ${score} de ${questions.length} acertos</p>
+        ${rows}
         <button type="button" id="save-report">Imprimir ou salvar como PDF</button></body></html>`);
       report.document.close();
       report.document.getElementById('save-report').onclick=()=>report.print();
@@ -210,7 +214,6 @@ function liveQuiz() {
           ${state.phase==='question'&&!host&&(state.submitted ?? state.choice!==null)?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
           ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
-        ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
         ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
           ${state.phase==='lobby'?'<p>Participantes na sala</p>':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
           ${state.roster.length?'<ul class="live-roster-list">'+state.roster.map(row=>{
@@ -222,7 +225,7 @@ function liveQuiz() {
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
         ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
-        ${host&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Salvar relatório em PDF</button>':''}
+        ${state.report&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Salvar meu relatório em PDF</button>':''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
