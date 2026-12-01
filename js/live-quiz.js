@@ -17,7 +17,7 @@ function liveQuiz() {
   const hostPanel=root.querySelector('[data-host]');
   {
     hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
-      <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
+      ${quizThemePicker()}
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
       <label>Formato<select name="format"><option value="obj">Só alternativas</option><option value="mix">Misto</option><option value="open">Só abertas</option></select></label><label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
       <small>A graduação inclui a teoria geral.</small><p data-available role="status"></p><button class="primary">Criar sala</button>
@@ -27,7 +27,7 @@ function liveQuiz() {
     let creating=false;
     function availableQuestions() {
       const values=new FormData(form);
-      return quizPool({g:Number(values.get('gub')),subject:values.get('subject'),
+      return quizPool({g:Number(values.get('gub')),subjects:selectedQuizThemes(form),
         topic:'grade-and-theory',mode:values.get('format'),level:values.get('level')})
         .filter(x=>values.get('format')!=='obj'||(Array.isArray(x.opts)&&x.opts.includes(x.a)));
     }
