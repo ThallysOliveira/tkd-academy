@@ -1,13 +1,14 @@
 function liveQuiz() {
   const root=document.createElement('section');
+  root.className='live-quiz';
   app.replaceChildren(root);
   root.innerHTML=`<h2>Simulado em turma</h2>
-    <form data-join>
+    <div class="quiz-room-setup"><section class="quiz-panel"><h3>Entrar em uma sala</h3><form data-join>
       <label>Código da sala<input name="code" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"></label>
       <label>Apelido<input name="nickname" required maxlength="24" autocomplete="off"></label>
       <button class="primary">Entrar na sala</button>
-    </form>
-    <div data-host></div><div data-room></div><p role="status"></p>`;
+    </form></section>
+    <section class="quiz-panel" data-host></section></div><div data-room></div><p role="status"></p>`;
   const status=root.querySelector('[role=status]');
   const rpc=(op,args)=>{
     const options={method:'POST',body:JSON.stringify({op,args})};
@@ -15,12 +16,12 @@ function liveQuiz() {
   };
   const hostPanel=root.querySelector('[data-host]');
   {
-    hostPanel.innerHTML=`<details><summary>Criar sala</summary><form>
+    hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
       <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
       <label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
       <button class="primary">Criar sala</button>
-    </form></details>`;
+    </form>`;
     const form=hostPanel.querySelector('form');
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -28,9 +29,9 @@ function liveQuiz() {
       button.disabled=true;
       try {
         const values=new FormData(form),g=Number(values.get('gub'));
-        const questions=shuffle(quizPool({g,subject:values.get('subject'),topic:g?'specific':'',mode:'obj'}))
+        const questions=shuffle(quizPool({g,subject:values.get('subject'),topic:g?'specific':'',mode:'obj',level:values.get('level')}))
           .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a)).slice(0,Number(values.get('count')))
-          .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p};});
+          .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};});
         if(!questions.length) throw Error('Nenhuma questão objetiva para esta seleção.');
         const result=await rpc('create',{questions});
         connect(result.code,result.host_token,true);
@@ -52,9 +53,9 @@ function liveQuiz() {
 
   function connect(code,token,host) {
     join.hidden=true;
-    hostPanel.hidden=true;
+    hostPanel.closest('.quiz-room-setup').hidden=true;
     const room=root.querySelector('[data-room]');
-    room.innerHTML=`<p>Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
+    room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
     let busy=false,last='';
     function draw(state) {
@@ -66,8 +67,8 @@ function liveQuiz() {
       view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
         ${state.phase==='finished'?'<h3>Resultado final</h3>':''}
-        ${question?`<p>Questão ${state.step+1} de ${state.total}</p><h3>${esc(question.title)}</h3>
-          ${state.phase==='question'&&!host&&state.choice===null?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+esc(choice)+'</button>').join(''):''}
+        ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3>${esc(question.title)}</h3>
+          ${state.phase==='question'&&!host&&state.choice===null?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
           ${state.phase==='question'&&!host&&state.choice!==null?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc(question.choices[question.correct])+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
