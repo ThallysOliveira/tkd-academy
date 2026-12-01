@@ -5688,3 +5688,119 @@ const supplementaryQuestions = [
  }
 ];
 bank.push(...supplementaryQuestions);
+
+// Situações de revisão dos princípios descritos na página 6.
+bank.push(...[
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Em um treino em dupla, o colega pede ajuda para acompanhar a atividade. Qual princípio orienta o praticante a considerar o bem-estar dele?",
+    "a": "Cortesia",
+    "e": "O texto associa a cortesia à atenção e ao respeito pelo próximo.",
+    "opts": [
+      "Cortesia",
+      "Perseverança",
+      "Auto-domínio",
+      "Espírito indomável"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Ao perceber que marcou um ponto indevido a seu favor, o aluno corrige a contagem. Qual princípio melhor explica essa atitude?",
+    "a": "Integridade",
+    "e": "A apostila relaciona integridade à responsabilidade e ao senso de justiça.",
+    "opts": [
+      "Integridade",
+      "Cortesia",
+      "Auto-domínio",
+      "Espírito indomável"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Depois de errar várias vezes uma sequência, a aluna usa cada tentativa para melhorar. Qual princípio aparece nesse exemplo?",
+    "a": "Perseverança",
+    "e": "O texto orienta a encarar dificuldades como oportunidades de evolução.",
+    "opts": [
+      "Perseverança",
+      "Cortesia",
+      "Integridade",
+      "Espírito indomável"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Ao perceber que o parceiro perdeu o equilíbrio durante um exercício, o aluno consegue interromper a ação. Qual princípio ele demonstra?",
+    "a": "Auto-domínio",
+    "e": "A apostila associa saber executar uma técnica à capacidade de controlá-la.",
+    "opts": [
+      "Auto-domínio",
+      "Cortesia",
+      "Integridade",
+      "Perseverança"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Mesmo sob pressão do grupo para agir de forma injusta, a aluna mantém seus princípios. Qual princípio descreve essa firmeza?",
+    "a": "Espírito indomável",
+    "e": "O texto relaciona o espírito indomável à firmeza de propósito e à escolha de ações que não prejudiquem os outros.",
+    "opts": [
+      "Espírito indomável",
+      "Integridade",
+      "Perseverança",
+      "Auto-domínio"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Ao revisar o próprio comportamento, o praticante avalia se suas ações foram justas. A qual princípio a apostila associa essa autocrítica?",
+    "a": "Integridade",
+    "e": "A autocrítica aparece na descrição da integridade.",
+    "opts": [
+      "Integridade",
+      "Cortesia",
+      "Auto-domínio",
+      "Espírito indomável"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "Durante a avaliação, o aluno fica frustrado e controla a reação antes de falar. Qual princípio abrange esse controle das emoções?",
+    "a": "Auto-domínio",
+    "e": "O auto-domínio abrange o controle físico e emocional.",
+    "opts": [
+      "Auto-domínio",
+      "Cortesia",
+      "Integridade",
+      "Espírito indomável"
+    ],
+    "refs": []
+  },
+  {
+    "t": "Filosofia",
+    "p": 6,
+    "q": "A apostila cita a máxima olímpica «mais rápido, mais alto e mais forte» na explicação de qual princípio?",
+    "a": "Perseverança",
+    "e": "A máxima aparece no trecho sobre perseverança.",
+    "opts": [
+      "Perseverança",
+      "Cortesia",
+      "Integridade",
+      "Auto-domínio"
+    ],
+    "refs": []
+  }
+]);
