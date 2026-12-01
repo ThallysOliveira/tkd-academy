@@ -9,13 +9,13 @@ function liveQuiz() {
     </form>
     <div data-host></div><div data-room></div><p role="status"></p>`;
   const status=root.querySelector('[role=status]');
-  const rpc=(op,args,host=false)=>{
+  const rpc=(op,args)=>{
     const options={method:'POST',body:JSON.stringify({op,args})};
-    return host ? tkdCloud.rest('rpc/study_live_quiz',options) : tkdCloud.publicRest('rpc/study_live_quiz',options);
+    return tkdCloud.publicRest('rpc/study_live_quiz',options);
   };
   const hostPanel=root.querySelector('[data-host]');
-  if(tkdCloud.userId()) {
-    hostPanel.innerHTML=`<details><summary>Criar sala (instrutores)</summary><form>
+  {
+    hostPanel.innerHTML=`<details><summary>Criar sala</summary><form>
       <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
       <label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
@@ -32,8 +32,8 @@ function liveQuiz() {
           .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a)).slice(0,Number(values.get('count')))
           .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p};});
         if(!questions.length) throw Error('Nenhuma questão objetiva para esta seleção.');
-        const result=await rpc('create',{questions},true);
-        connect(result.code,null,true);
+        const result=await rpc('create',{questions});
+        connect(result.code,result.host_token,true);
       } catch(error) { status.textContent=error.message; }
       finally { button.disabled=false; }
     };
@@ -82,7 +82,7 @@ function liveQuiz() {
       if(busy||!root.isConnected) return;
       busy=true;
       try {
-        draw(await rpc(op,{code,token,...extra},host));
+        draw(await rpc(op,{code,...(host?{host_token:token}:{token}),...extra}));
         status.textContent='';
       } catch(error) { status.textContent=error.message; }
       finally { busy=false; }
