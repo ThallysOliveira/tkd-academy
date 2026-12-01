@@ -1,0 +1,4 @@
+// Online-first: never cache account data or old versions of quiz scripts.
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TKD Academy</title><h1>TKD Academy</h1><p>Conecte-se à internet para acessar seus estudos.</p><button onclick="location.reload()">Tentar novamente</button></html>',{headers:{'Content-Type':'text/html; charset=utf-8'},status:503})))}});
