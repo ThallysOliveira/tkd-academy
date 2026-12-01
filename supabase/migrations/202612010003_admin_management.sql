@@ -1,0 +1,15 @@
+begin;
+create schema if not exists tkd_private;
+revoke all on schema tkd_private from public;
+grant usage on schema tkd_private to authenticated;
+create function tkd_private.is_admin() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.staff_roles where user_id=(select auth.uid()) and role='admin')$$;
+revoke all on function tkd_private.is_admin() from public;
+grant execute on function tkd_private.is_admin() to authenticated;
+create policy admin_staff_read on public.staff_roles for select to authenticated using((select tkd_private.is_admin()));
+grant insert(user_id,role),delete on public.staff_roles to authenticated;
+create policy admin_add_instructor on public.staff_roles for insert to authenticated with check((select tkd_private.is_admin()) and role='instructor' and user_id<>(select auth.uid()));
+create policy admin_remove_instructor on public.staff_roles for delete to authenticated using((select tkd_private.is_admin()) and role='instructor');
+grant insert(instructor_id,student_id),delete on public.instructor_students to authenticated;
+create policy admin_link_student on public.instructor_students for insert to authenticated with check((select tkd_private.is_admin()) and exists(select 1 from public.staff_roles r where r.user_id=instructor_id and r.role='instructor'));
+create policy admin_unlink_student on public.instructor_students for delete to authenticated using((select tkd_private.is_admin()));
+commit;
