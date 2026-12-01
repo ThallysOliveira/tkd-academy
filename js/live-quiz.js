@@ -19,7 +19,7 @@ function liveQuiz() {
     hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
       <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
-      <label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
+      <label>Formato<select name="format"><option value="obj">Só alternativas</option><option value="mix">Misto</option><option value="open">Só abertas</option></select></label><label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
       <small>A graduação inclui a teoria geral.</small><p data-available role="status"></p><button class="primary">Criar sala</button>
     </form>`;
     const form=hostPanel.querySelector('form');
@@ -28,15 +28,15 @@ function liveQuiz() {
     function availableQuestions() {
       const values=new FormData(form);
       return quizPool({g:Number(values.get('gub')),subject:values.get('subject'),
-        topic:'grade-and-theory',mode:'obj',level:values.get('level')})
-        .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a));
+        topic:'grade-and-theory',mode:values.get('format'),level:values.get('level')})
+        .filter(x=>values.get('format')!=='obj'||(Array.isArray(x.opts)&&x.opts.includes(x.a)));
     }
     function updateAvailability() {
       const count=availableQuestions().length;
       button.disabled=creating||!count;
       form.querySelector('[data-available]').textContent=count
-        ? count+' questões objetivas disponíveis.'
-        : 'Sem questões objetivas nesta combinação. Selecione Todos os níveis ou Todas as graduações.';
+        ? count+' questões disponíveis.'
+        : 'Sem questões neste formato e nesta combinação. Selecione Todos os níveis ou Todas as graduações.';
     }
     form.addEventListener('change',updateAvailability);
     updateAvailability();
@@ -47,8 +47,15 @@ function liveQuiz() {
       updateAvailability();
       try {
         const questions=shuffle(availableQuestions()).slice(0,Number(form.elements.count.value))
-          .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};});
-        if(!questions.length) throw Error('Nenhuma questão objetiva para esta seleção.');
+          .map((x,i)=>{
+            const format=form.elements.format.value;
+            const open=format==='open'||(format==='mix'&&(i%2===0||!x.opts?.includes(x.a)));
+            const base={title:x.q,explanation:x.e,page:x.p,level:quizLevels[quizDifficulty(x)].split(' — ')[0]};
+            if(open) return {...base,format:'open',sample:x.a};
+            const choices=shuffle(x.opts);
+            return {...base,choices,correct:choices.indexOf(x.a)};
+          });
+        if(!questions.length) throw Error('Nenhuma questão para esta seleção.');
         const result=await rpc('create',{questions});
         connect(result.code,result.host_token,true);
       } catch(error) { status.textContent=error.message; }
@@ -83,28 +90,43 @@ function liveQuiz() {
       const stage=state.step+':'+state.phase;
       const sameQuestion=audioStep===stage;
       const previousAudio=sameQuestion?view.querySelector('.quiz-audio'):null;
+      const draft=sameQuestion?view.querySelector('textarea')?.value:'';
       audioStep=stage;
+      const pending=state.responses?.some(response=>response.graded===null);
       view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
         ${state.phase==='finished'?'<h3>Resultado final</h3>':''}
         ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3 data-live-question>${esc(question.title)}</h3>
-          ${state.phase==='question'&&!host&&state.choice===null?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
-          ${state.phase==='question'&&!host&&state.choice!==null?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
-          ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc(question.choices[question.correct])+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
+          ${state.phase==='question'&&!host&&!(state.submitted ?? state.choice!==null)&&question.format!=='open'?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
+          ${state.phase==='question'&&!host&&(state.submitted ?? state.choice!==null)?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
+          ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
+          ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
-        ${host&&labels[state.phase]?'<button class="primary" data-advance>'+labels[state.phase]+'</button>':''}`;
+        ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong>'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
+        ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
         if(!sameQuestion) setQuizAudioQuestion(title);
         else activeQuizQuestion=title;
         title.after(previousAudio||(
           state.phase==='reveal'
-            ? quizAudio(question.title+'. Resposta correta: '+question.choices[question.correct]+'. '+(question.explanation||''))
-            : quizAudio(question.title,question.choices)
+            ? quizAudio(question.title+'. Resposta correta: '+(question.sample||question.choices?.[question.correct])+'. '+(question.explanation||''))
+            : quizAudio(question.title,question.choices||[])
         ));
       }
       for(const button of view.querySelectorAll('[data-answer]')) {
         button.onclick=()=>refresh('answer',{step:state.step,choice:Number(button.dataset.answer)});
+      }
+      const written=view.querySelector('[data-written]');
+      if(written) {
+        written.elements.written.value=draft||'';
+        written.onsubmit=event=>{
+          event.preventDefault();
+          refresh('answer',{step:state.step,written:written.elements.written.value});
+        };
+      }
+      for(const button of view.querySelectorAll('[data-grade]')) {
+        button.onclick=()=>refresh('grade',{step:state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
       const advance=view.querySelector('[data-advance]');
       if(advance) advance.onclick=()=>refresh('advance',{step:state.step,phase:state.phase});
