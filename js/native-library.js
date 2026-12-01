@@ -343,8 +343,9 @@
           const example = matches.find(({ move }) => move.view === 'side') ?? matches[0];
           return `<section class="wt-item">${example ? diagram(example.move, item.pt) : ''}
             <h3>${name(item)}</h3><p class="wt-ko" lang="ko">${escape(item.ko)}</p>
-            ${example ? `<button data-example="${escape(key)}">Ver em ${escape(formTitle(example.form))}</button>` : ''}</section>`;
+            ${example ? `<button data-example="${escape(key)}">Ver em ${escape(formTitle(example.form))}</button>` : ''} ${tab!=='surfaces'?`<button data-motion-association="${escape((tab==='bases'?'stance:':'tech:')+key)}">Capturas relacionadas</button>`:''}</section>`;
         }).join('')}</div>`;
+      results.querySelectorAll('[data-motion-association]').forEach(button=>button.onclick=()=>motionCatalog(button.dataset.motionAssociation));
       results.querySelectorAll('[data-example]').forEach(button => button.onclick = () => {
         const matches = examples.get(button.dataset.example);
         const example = matches.find(({ move }) => move.view === 'side') ?? matches[0];
