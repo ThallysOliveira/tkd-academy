@@ -1,0 +1,97 @@
+function liveQuiz() {
+  const root=document.createElement('section');
+  app.replaceChildren(root);
+  root.innerHTML=`<h2>Simulado em turma</h2>
+    <form data-join>
+      <label>Código da sala<input name="code" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"></label>
+      <label>Apelido<input name="nickname" required maxlength="24" autocomplete="off"></label>
+      <button class="primary">Entrar na sala</button>
+    </form>
+    <div data-host></div><div data-room></div><p role="status"></p>`;
+  const status=root.querySelector('[role=status]');
+  const rpc=(op,args,host=false)=>{
+    const options={method:'POST',body:JSON.stringify({op,args})};
+    return host ? tkdCloud.rest('rpc/study_live_quiz',options) : tkdCloud.publicRest('rpc/study_live_quiz',options);
+  };
+  const hostPanel=root.querySelector('[data-host]');
+  if(tkdCloud.userId()) {
+    hostPanel.innerHTML=`<details><summary>Criar sala (instrutores)</summary><form>
+      <label>Tema<select name="subject"><option value="">Todos</option>${Object.keys(studyThemes).map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label>
+      <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
+      <label>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
+      <button class="primary">Criar sala</button>
+    </form></details>`;
+    const form=hostPanel.querySelector('form');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button');
+      button.disabled=true;
+      try {
+        const values=new FormData(form),g=Number(values.get('gub'));
+        const questions=shuffle(quizPool({g,subject:values.get('subject'),topic:g?'specific':'',mode:'obj'}))
+          .filter(x=>Array.isArray(x.opts)&&x.opts.includes(x.a)).slice(0,Number(values.get('count')))
+          .map(x=>{const choices=shuffle(x.opts);return {title:x.q,choices,correct:choices.indexOf(x.a),explanation:x.e,page:x.p};});
+        if(!questions.length) throw Error('Nenhuma questão objetiva para esta seleção.');
+        const result=await rpc('create',{questions},true);
+        connect(result.code,null,true);
+      } catch(error) { status.textContent=error.message; }
+      finally { button.disabled=false; }
+    };
+  }
+  const join=root.querySelector('[data-join]');
+  join.onsubmit=async event=>{
+    event.preventDefault();
+    const values=new FormData(join), code=values.get('code').toUpperCase(), button=join.querySelector('button');
+    button.disabled=true;
+    try {
+      const result=await rpc('join',{code,nickname:values.get('nickname')});
+      connect(code,result.token,false);
+    } catch(error) { status.textContent=error.message; }
+    finally { button.disabled=false; }
+  };
+
+  function connect(code,token,host) {
+    join.hidden=true;
+    hostPanel.hidden=true;
+    const room=root.querySelector('[data-room]');
+    room.innerHTML=`<p>Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
+    const view=room.querySelector('[data-state]');
+    let busy=false,last='';
+    function draw(state) {
+      const fingerprint=JSON.stringify(state);
+      if(fingerprint===last) return;
+      last=fingerprint;
+      const question=state.question;
+      const labels={lobby:'Iniciar simulado',question:'Mostrar gabarito',reveal:state.step+1===state.total?'Encerrar simulado':'Próxima questão'};
+      view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
+        ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
+        ${state.phase==='finished'?'<h3>Resultado final</h3>':''}
+        ${question?`<p>Questão ${state.step+1} de ${state.total}</p><h3>${esc(question.title)}</h3>
+          ${state.phase==='question'&&!host&&state.choice===null?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+esc(choice)+'</button>').join(''):''}
+          ${state.phase==='question'&&!host&&state.choice!==null?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
+          ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc(question.choices[question.correct])+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
+        ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
+        ${host&&labels[state.phase]?'<button class="primary" data-advance>'+labels[state.phase]+'</button>':''}`;
+      for(const button of view.querySelectorAll('[data-answer]')) {
+        button.onclick=()=>refresh('answer',{step:state.step,choice:Number(button.dataset.answer)});
+      }
+      const advance=view.querySelector('[data-advance]');
+      if(advance) advance.onclick=()=>refresh('advance',{step:state.step,phase:state.phase});
+    }
+    async function refresh(op='state',extra={}) {
+      if(busy||!root.isConnected) return;
+      busy=true;
+      try {
+        draw(await rpc(op,{code,token,...extra},host));
+        status.textContent='';
+      } catch(error) { status.textContent=error.message; }
+      finally { busy=false; }
+    }
+    async function poll() {
+      if(!root.isConnected) return;
+      await refresh();
+      setTimeout(poll,2000);
+    }
+    poll();
+  }
+}
