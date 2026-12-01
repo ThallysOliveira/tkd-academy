@@ -229,3 +229,14 @@ body.menu-open{overflow:hidden}main{width:min(100%,1120px);max-width:1120px;marg
 .theme-picker fieldset p { grid-column:1 / -1; margin:0; }
 #app .theme-picker label { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
 #app .theme-picker input { width:20px; height:20px; min-height:0; flex:none; }
+
+.install-entry { display:flex; justify-content:flex-end; }
+.install-entry:has(button[hidden]) { display:none; }
+#install-app { margin-top:10px; min-height:44px; padding:8px 14px; font-size:14px; }
+#install-app[hidden] { display:none !important; }
+.live-roster h3 { margin:0; }
+.live-roster p { margin:4px 0 8px; }
+.live-roster-list { list-style:none; margin:0; padding:0; max-height: min(36vh, 260px); overflow-y:auto; }
+.live-roster-list li { padding:6px 0; font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
+.live-roster-list li + li { border-top:1px solid var(--line); }
+#app .live-quiz strong.live-name { display:inline; font-size:13px; overflow-wrap:anywhere; }

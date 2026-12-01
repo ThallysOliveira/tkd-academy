@@ -102,17 +102,17 @@ function liveQuiz() {
           ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${state.ranking?'<h3>Pontuação</h3><ol>'+state.ranking.map(row=>'<li>'+esc(row.nickname)+' · '+row.score+' acertos</li>').join('')+'</ol>':''}
-        ${host&&state.roster?`<section class="tile"><h3>Acompanhamento da turma</h3>
+        ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
           ${state.phase==='lobby'?'<p>Participantes na sala</p>':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
-          ${state.roster.length?'<ul>'+state.roster.map(row=>{
+          ${state.roster.length?'<ul class="live-roster-list">'+state.roster.map(row=>{
             const label=state.phase==='lobby'?'Na sala':row.submitted?'Já respondeu':'Aguardando resposta';
             const answer=row.choice===null?null:question?.choices?.[row.choice];
-            return '<li><strong>'+esc(row.nickname)+'</strong> · '+label+
+            return '<li><strong class="live-name">'+esc(row.nickname)+'</strong> · '+label+
               (answer!=null?'<div>Alternativa '+String.fromCharCode(65+row.choice)+' — '+esc(answer)+'</div>':'')+
               (row.written&&state.phase==='reveal'?'<div>'+esc(row.written)+'</div>':'')+'</li>';
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
-        ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong>'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
+        ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
