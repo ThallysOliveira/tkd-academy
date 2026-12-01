@@ -1,0 +1,17 @@
+begin;
+create table public.staff_roles(user_id uuid primary key references auth.users(id) on delete cascade, role text not null check(role in ('instructor','admin')));
+create table public.instructor_students(instructor_id uuid not null references public.staff_roles(user_id) on delete cascade, student_id uuid not null references auth.users(id) on delete cascade, primary key(instructor_id,student_id), check(instructor_id<>student_id));
+create table public.attempt_reviews(attempt_id uuid primary key references public.study_attempts(id) on delete cascade, reviewer_id uuid references auth.users(id) on delete set null default auth.uid(), reviewed_at timestamptz not null default now(), comment text not null check(char_length(comment) between 1 and 1000));
+alter table public.staff_roles enable row level security;
+alter table public.instructor_students enable row level security;
+alter table public.attempt_reviews enable row level security;
+revoke all on public.staff_roles,public.instructor_students,public.attempt_reviews from anon,authenticated;
+grant select on public.staff_roles,public.instructor_students,public.attempt_reviews to authenticated;
+grant insert(attempt_id,comment) on public.attempt_reviews to authenticated;
+create policy own_staff on public.staff_roles for select to authenticated using(user_id=(select auth.uid()));
+create policy visible_links on public.instructor_students for select to authenticated using(instructor_id=(select auth.uid()) or student_id=(select auth.uid()) or exists(select 1 from public.staff_roles r where r.user_id=(select auth.uid()) and r.role='admin'));
+create policy staff_profiles_read on public.student_profiles for select to authenticated using(exists(select 1 from public.staff_roles r where r.user_id=(select auth.uid()) and (r.role='admin' or (r.role='instructor' and exists(select 1 from public.instructor_students l where l.instructor_id=r.user_id and l.student_id=student_profiles.user_id)))));
+create policy staff_attempts_read on public.study_attempts for select to authenticated using(exists(select 1 from public.staff_roles r where r.user_id=(select auth.uid()) and (r.role='admin' or (r.role='instructor' and exists(select 1 from public.instructor_students l where l.instructor_id=r.user_id and l.student_id=study_attempts.user_id)))));
+create policy visible_reviews on public.attempt_reviews for select to authenticated using(exists(select 1 from public.study_attempts a where a.id=attempt_reviews.attempt_id));
+create policy staff_review_insert on public.attempt_reviews for insert to authenticated with check(reviewer_id=(select auth.uid()) and exists(select 1 from public.study_attempts a join public.staff_roles r on r.user_id=(select auth.uid()) where a.id=attempt_reviews.attempt_id and a.user_id<>r.user_id and (r.role='admin' or (r.role='instructor' and exists(select 1 from public.instructor_students l where l.instructor_id=r.user_id and l.student_id=a.user_id)))));
+commit;
