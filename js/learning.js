@@ -1,5 +1,5 @@
 // Personal learning tools. All question content comes from the existing bank.
-const studyKey=x=>JSON.stringify([x.g||0,x.t,x.q]);
+const studyKey=x=>x.baseKey||JSON.stringify([x.g||0,x.t,x.q]);
 const studyState=()=>read('cards',{});
 const currentGub=()=>{const n=Number(read('study-gub',0));return n>=1&&n<=10?n:0;};
 const studyEligible=(g,t='')=>bank.filter(x=>scopeMatch(x,g,'')&&subjectMatch(x,t));
