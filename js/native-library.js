@@ -132,6 +132,10 @@
     const style = panel.querySelector('#wt-style');
     const belt = panel.querySelector('#wt-belt');
     const stage = panel.querySelector('#wt-step-card');
+    const mirror = panel.querySelector('#wt-mirror');
+    const audio = panel.querySelector('#wt-audio');
+    mirror.onchange=()=>stage.classList.toggle('study-mirror',mirror.checked);
+    audio.onclick=()=>{const technique=library.techniques[moves[step].tech];if(technique?.ko)speakStudy(technique.ko);else alert('Pronúncia coreana indisponível para esta etapa.');};
     const board = panel.querySelector('#wt-board');
     const boardButtons = [...board.querySelectorAll('button')];
     const map = panel.querySelector('#wt-map');
@@ -279,7 +283,7 @@
         <div id="wt-map" class="wt-map" hidden></div>
         <div id="wt-board" class="wt-board" hidden>${moves.map(move =>
           `<button type="button" aria-label="${escape((move.id === 'J' ? 'Preparação' : 'Movimento ' + move.id) + ' · ' + moveLabel(move, data.library))}"></button>`).join('')}</div>
-        <div id="wt-step-card" tabindex="0" aria-label="Diagrama da etapa. Use as setas para avançar ou voltar." aria-live="polite"></div>
+        <div class="study-visual-tools wt-no-print"><label><input id="wt-mirror" type="checkbox"> Espelhar figura</label><button id="wt-audio" type="button">Ouvir técnica</button></div><small>O espelhamento altera somente a figura, não a sequência nem os nomes de lados.</small><div id="wt-step-card" tabindex="0" aria-label="Diagrama da etapa. Use as setas para avançar ou voltar." aria-live="polite"></div>
         <progress id="wt-progress" max="${moves.length}" aria-label="Progresso na sequência"></progress>
         <div class="actions"><button id="wt-prev">Anterior</button><button id="wt-play" class="primary">Reproduzir</button><button id="wt-next">Próximo</button></div>
         <label for="wt-speed">Velocidade</label><select id="wt-speed"><option value="3000">Lenta</option><option value="1900" selected>Normal</option><option value="950">Rápida</option></select>
@@ -416,12 +420,15 @@
     } else showTechniques(panel, data);
   }
 
-  window.visualLibrary = async function () {
+  window.visualLibrary = async function (slug) {
     const app = document.getElementById('app');
     app.innerHTML = '<div class="wt-library"><p role="status">Carregando a biblioteca…</p></div>';
     const root = app.firstElementChild;
     try {
-      render(root, await getData());
+      const data=await getData();
+      if(!root.isConnected)return;
+      if(typeof slug==='string'){const form=data.forms.find(f=>f.slug===slug);if(form){tab='forms';selected=form;step=0;sheet=false;}}
+      render(root,data);
     } catch (error) {
       console.error(error);
       root.innerHTML = '<p role="alert">Não foi possível carregar a biblioteca.</p><button>Recarregar</button>';
