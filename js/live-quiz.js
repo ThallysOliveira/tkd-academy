@@ -160,20 +160,34 @@ function liveQuiz() {
     room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
     function exportReport(state) {
-      const csvCell=value=>{
-        const raw=String(value??'');
-        const safe=/^\s*[=+\-@\t\r]/.test(raw)?"'"+raw:raw;
-        return '"'+safe.replaceAll('"','""')+'"';
-      };
-      const rows=[['Sala','Participante','Acertos','Total de questões','Aproveitamento (%)'],
-        ...(state.ranking||[]).map(row=>[code,row.nickname,row.score,state.total,Math.round(100*row.score/state.total)])];
-      const file=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-      const url=URL.createObjectURL(file);
-      const link=document.createElement('a');
-      link.href=url;
-      link.download='resultado-tkd-'+code+'.csv';
-      link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const report=window.open('','_blank');
+      if(!report) {
+        status.textContent='Permita a abertura de uma nova janela para salvar o PDF.';
+        return;
+      }
+      report.opener=null;
+      const rows=(state.ranking||[]).map(row=>'<tr><th scope="row">'+esc(row.nickname)+'</th><td>'+
+        Number(row.score)+'</td><td>'+Math.round(100*row.score/state.total)+'%</td></tr>').join('');
+      report.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1"><title>TKD Academy · Sala ${esc(code)}</title>
+        <style>
+          @page { size:A4; margin:16mm; }
+          body { max-width:760px; margin:24px auto; padding:0 16px; font:15px system-ui,sans-serif; color:#14243b; }
+          h1 { margin-bottom:4px; }
+          table { width:100%; border-collapse:collapse; margin:20px 0; }
+          th,td { border-bottom:1px solid #cbd5e1; padding:10px 6px; text-align:left; overflow-wrap:anywhere; }
+          tr { break-inside:avoid; }
+          button { padding:12px 16px; font:inherit; }
+          @media print { body { margin:0; padding:0; } button { display:none; } }
+        </style></head><body><h1>Resultado do simulado em turma</h1>
+        <p>TKD Academy · Sala ${esc(code)} · ${Number(state.total)} questões</p>
+        <table><thead><tr><th scope="col">Participante</th><th scope="col">Acertos</th><th scope="col">Aproveitamento</th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="3">Nenhum participante.</td></tr>'}</tbody></table>
+        <button type="button" id="save-report">Imprimir ou salvar como PDF</button></body></html>`);
+      report.document.close();
+      report.document.getElementById('save-report').onclick=()=>report.print();
+      report.focus();
+      report.print();
     }
     let busy=false,last='', audioStep='';
     function draw(state) {
@@ -208,7 +222,7 @@ function liveQuiz() {
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
         ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
-        ${host&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Exportar relatório CSV</button>':''}
+        ${host&&state.phase==='finished'?'<button type="button" class="primary" data-export-report>Salvar relatório em PDF</button>':''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
