@@ -35,7 +35,7 @@ function liveQuiz() {
   };
   const hostPanel=root.querySelector('[data-host]');
   {
-    hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Montagem<select name="assembly"><option value="auto">Sortear perguntas</option><option value="manual">Escolher ou criar perguntas</option></select></label><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
+    hostPanel.innerHTML=`<h3>Criar uma sala</h3><form><label>Ritmo da atividade<select name="pace"><option value="guided">Questão por questão</option><option value="self">Cada aluno no seu ritmo</option></select></label><small>No ritmo individual, novos alunos podem entrar até o encerramento.</small><label>Montagem<select name="assembly"><option value="auto">Sortear perguntas</option><option value="manual">Escolher ou criar perguntas</option></select></label><label>Dificuldade<select name="level">${quizLevelOptions()}</select></label>
       ${quizThemePicker()}
       <label>Graduação<select name="gub"><option value="0">Todas</option>${belts.map((b,i)=>'<option value="'+(10-i)+'">'+(10-i)+'º Gub — '+esc(b)+'</option>').join('')}</select></label>
       <label>Formato<select name="format"><option value="obj">Só alternativas</option><option value="mix">Misto</option><option value="open">Só abertas</option></select></label><label data-auto-count>Quantidade<input name="count" type="number" min="1" max="20" value="10" required></label>
@@ -154,7 +154,7 @@ function liveQuiz() {
           shuffle(availableQuestions()).slice(0,Number(form.elements.count.value))
             .map((x,i)=>packQuestion(x,form.elements.format.value,i));
         if(!questions.length) throw Error('Nenhuma questão para esta seleção.');
-        const result=await rpc('create',{questions});
+        const result=await rpc('create',{questions,mode:form.elements.pace.value});
         connect(result.code,result.host_token,true);
       } catch(error) { status.textContent=error.message; }
       finally { creating=false; updateAvailability(); }
@@ -214,15 +214,16 @@ function liveQuiz() {
       if(fingerprint===last) return;
       last=fingerprint;
       const question=state.question;
-      const labels={lobby:'Iniciar simulado',question:'Mostrar gabarito',reveal:state.step+1===state.total?'Encerrar simulado':'Próxima questão'};
+      const labels={lobby:'Iniciar simulado',question:state.self_paced?'Encerrar atividade':'Mostrar gabarito',reveal:state.step+1===state.total?'Encerrar simulado':'Próxima questão'};
       const stage=state.step+':'+state.phase;
       const sameQuestion=audioStep===stage;
       const previousAudio=sameQuestion?view.querySelector('.quiz-audio'):null;
       const draft=sameQuestion?view.querySelector('textarea')?.value:'';
       audioStep=stage;
       const pending=state.responses?.some(response=>response.graded===null);
-      view.innerHTML=`<p>${state.players} participantes${state.phase==='question'?' · '+state.answered+' respostas':''}</p>
+      view.innerHTML=`<p>${state.players} participantes${state.phase==='question'&&!state.self_paced?' · '+state.answered+' respostas':''}</p>
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
+        ${state.self_paced&&state.phase==='question'&&!question?`<p>${host?'A turma pode responder no próprio ritmo.':'Você respondeu a todas as perguntas. Aguarde o encerramento para ver seu resultado.'}</p>`:''}
         ${state.phase==='finished'?liveQuizFinalResult(state,host):''}
         ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3 data-live-question>${esc(question.title)}</h3>
           ${state.phase==='question'&&!host&&!(state.submitted ?? state.choice!==null)&&question.format!=='open'?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
@@ -230,16 +231,16 @@ function liveQuiz() {
           ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
-          ${state.phase==='lobby'?'<p>Participantes na sala</p>':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
+          ${state.phase==='lobby'?'<p>Participantes na sala</p>':state.self_paced?'':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
           ${state.roster.length?'<ul class="live-roster-list">'+state.roster.map(row=>{
-            const label=state.phase==='lobby'?'Na sala':row.submitted?'Já respondeu':'Aguardando resposta';
-            const answer=row.choice===null?null:question?.choices?.[row.choice];
+            const label=state.phase==='lobby'?'Na sala':state.self_paced?row.progress+' de '+state.total+' respondidas':row.submitted?'Já respondeu':'Aguardando resposta';
+            const answer=row.choice==null?null:question?.choices?.[row.choice];
             return '<li><strong class="live-name">'+esc(row.nickname)+'</strong> · '+label+
               (answer!=null?'<div>Alternativa '+String.fromCharCode(65+row.choice)+' — '+esc(answer)+'</div>':'')+
               (row.written&&state.phase==='reveal'?'<div>'+esc(row.written)+'</div>':'')+'</li>';
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
-        ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong><p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
+        ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong>'+(state.self_paced?'<p>Questão '+(row.step+1)+' · '+esc(row.title)+'</p><p>Resposta esperada · '+esc(row.expected||'')+'</p>':'')+'<p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
         ${host&&labels[state.phase]?'<button class="primary" data-advance'+(pending?' disabled':'')+'>'+labels[state.phase]+'</button>':''}`;
       const title=view.querySelector('[data-live-question]');
       if(title) {
@@ -263,12 +264,15 @@ function liveQuiz() {
         };
       }
       for(const button of view.querySelectorAll('[data-grade]')) {
-        button.onclick=()=>refresh('grade',{step:state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
+        button.onclick=()=>refresh('grade',{step:state.responses[+button.dataset.grade].step??state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
       const report=view.querySelector('[data-export-report]');
       if(report) report.onclick=()=>exportReport(state);
       const advance=view.querySelector('[data-advance]');
-      if(advance) advance.onclick=()=>refresh('advance',{step:state.step,phase:state.phase});
+      if(advance) advance.onclick=()=>{
+        if(state.self_paced&&state.phase==='question'&&!confirm('Encerrar a atividade agora? As questões não respondidas ficarão em branco.')) return;
+        refresh('advance',{step:state.step,phase:state.phase});
+      };
     }
     async function refresh(op='state',extra={}) {
       if(busy||!root.isConnected) return;
