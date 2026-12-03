@@ -8,7 +8,15 @@ function individualResultRows(questions) {
 }
 
 function liveQuizFinalResult(state,host) {
-  if(host) return '<h3>Resultado final</h3><p>Sessão encerrada. Cada participante já pode consultar e salvar seu resultado individual.</p>';
+  if(host) {
+    const reports=state.host_reports||[];
+    return '<h3>Resultado final</h3>'+(reports.length?reports.map((report,index)=>{
+      const score=report.questions.filter(question=>question.correct===true).length;
+      return '<details class="tile"><summary>'+esc(report.nickname)+' · '+score+' de '+report.questions.length+' acertos</summary>'+
+        '<button type="button" data-host-report="'+index+'">Salvar relatório em PDF</button>'+
+        individualResultRows(report.questions)+'</details>';
+    }).join(''):'<p>Nenhum relatório disponível nesta sala.</p>');
+  }
   const result=state.report;
   if(!result) return '<h3>Resultado final</h3><p>Resultado individual indisponível para esta sessão.</p>';
   const score=result.questions.filter(question=>question.correct===true).length;
@@ -178,14 +186,14 @@ function liveQuiz() {
     const room=root.querySelector('[data-room]');
     room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
-    function exportReport(state) {
+    function exportReport(result) {
       const report=window.open('','_blank');
       if(!report) {
         status.textContent='Permita a abertura de uma nova janela para salvar o PDF.';
         return;
       }
       report.opener=null;
-      const {nickname,questions}=state.report;
+      const {nickname,questions}=result;
       const score=questions.filter(question=>question.correct===true).length;
       const rows=individualResultRows(questions);
       report.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
@@ -199,7 +207,7 @@ function liveQuiz() {
           button { padding:12px 16px; font:inherit; }
           @media print { body { margin:0; padding:0; } button { display:none; } }
         </style></head><body><h1>Relatório individual do simulado</h1>
-        <p>TKD Academy · Sala ${esc(code)} · ${Number(state.total)} questões</p>
+        <p>TKD Academy · Sala ${esc(code)} · ${questions.length} questões</p>
         <p><strong>${esc(nickname)}</strong> · ${score} de ${questions.length} acertos</p>
         ${rows}
         <button type="button" id="save-report">Imprimir ou salvar como PDF</button></body></html>`);
@@ -267,7 +275,10 @@ function liveQuiz() {
         button.onclick=()=>refresh('grade',{step:state.responses[+button.dataset.grade].step??state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
       const report=view.querySelector('[data-export-report]');
-      if(report) report.onclick=()=>exportReport(state);
+      if(report) report.onclick=()=>exportReport(state.report);
+      for(const button of view.querySelectorAll('[data-host-report]')) {
+        button.onclick=()=>exportReport(state.host_reports[Number(button.dataset.hostReport)]);
+      }
       const advance=view.querySelector('[data-advance]');
       if(advance) advance.onclick=()=>{
         if(state.self_paced&&state.phase==='question'&&!confirm('Encerrar a atividade agora? As questões não respondidas ficarão em branco.')) return;
