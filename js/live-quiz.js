@@ -10,10 +10,9 @@ function individualResultRows(questions) {
 function liveQuizFinalResult(state,host) {
   if(host) {
     const reports=state.host_reports||[];
-    return '<h3>Resultado final</h3>'+(reports.length?reports.map((report,index)=>{
+    return '<h3>Resultado final</h3>'+(reports.length?'<button type="button" class="primary" data-host-report>Salvar relatório geral em PDF</button>'+reports.map(report=>{
       const score=report.questions.filter(question=>question.correct===true).length;
       return '<details class="tile"><summary>'+esc(report.nickname)+' · '+score+' de '+report.questions.length+' acertos</summary>'+
-        '<button type="button" data-host-report="'+index+'">Salvar relatório em PDF</button>'+
         individualResultRows(report.questions)+'</details>';
     }).join(''):'<p>Nenhum relatório disponível nesta sala.</p>');
   }
@@ -186,31 +185,52 @@ function liveQuiz() {
     const room=root.querySelector('[data-room]');
     room.innerHTML=`<p class="quiz-room-code">Código da sala <strong>${esc(code)}</strong></p><div data-state></div>`;
     const view=room.querySelector('[data-state]');
-    function exportReport(result) {
+    function exportReport(reports,group=false) {
       const report=window.open('','_blank');
       if(!report) {
         status.textContent='Permita a abertura de uma nova janela para salvar o PDF.';
         return;
       }
       report.opener=null;
-      const {nickname,questions}=result;
-      const score=questions.filter(question=>question.correct===true).length;
-      const rows=individualResultRows(questions);
+      const results=reports.map(({nickname,questions})=>{
+        const score=questions.filter(question=>question.correct===true).length;
+        return {nickname,questions,score,percent:Math.round(100*score/questions.length)};
+      });
+      const title=group?'Relatório geral da turma':'Relatório individual do simulado';
+      const total=results[0]?.questions.length||0;
+      const average=Math.round(100*results.reduce((sum,result)=>sum+result.score,0)/(results.length*total)||0);
+      const summary=group?`<section class="overview"><h2>Resumo da turma</h2>
+        <p><strong>${results.length}</strong> participantes <span>·</span> <strong>${average}%</strong> de aproveitamento médio</p>
+        <table><thead><tr><th>Participante</th><th>Acertos</th><th>Aproveitamento</th></tr></thead>
+        <tbody>${results.map(result=>'<tr><th scope="row">'+esc(result.nickname)+'</th><td>'+result.score+' / '+total+'</td><td>'+result.percent+'%</td></tr>').join('')}</tbody></table></section>`:'';
+      const detail=results.map(result=>`<section class="participant">
+        <header><h2>${esc(result.nickname)}</h2><p>${result.score} de ${result.questions.length} acertos · ${result.percent}%</p></header>
+        ${individualResultRows(result.questions)}
+      </section>`).join('');
       report.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1"><title>TKD Academy · Sala ${esc(code)}</title>
+        <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Sala ${esc(code)}</title>
         <style>
-          @page { size:A4; margin:16mm; }
-          body { max-width:760px; margin:24px auto; padding:0 16px; font:15px system-ui,sans-serif; color:#14243b; }
-          h1 { margin-bottom:4px; }
-          section { break-inside:avoid; border-top:1px solid #cbd5e1; padding:8px 0; overflow-wrap:anywhere; }
-          h2,h3 { font-size:16px; }
-          button { padding:12px 16px; font:inherit; }
-          @media print { body { margin:0; padding:0; } button { display:none; } }
-        </style></head><body><h1>Relatório individual do simulado</h1>
-        <p>TKD Academy · Sala ${esc(code)} · ${questions.length} questões</p>
-        <p><strong>${esc(nickname)}</strong> · ${score} de ${questions.length} acertos</p>
-        ${rows}
-        <button type="button" id="save-report">Imprimir ou salvar como PDF</button></body></html>`);
+          @page { size:A4; margin:15mm; }
+          * { box-sizing:border-box; }
+          body { max-width:800px; margin:24px auto; padding:0 16px; font:14px/1.5 system-ui,sans-serif; color:#14243b; overflow-wrap:anywhere; }
+          .banner { border-top:6px solid #087653; border-bottom:1px solid #cbd5e1; padding:14px 0; }
+          .brand { font-size:12px; font-weight:800; letter-spacing:.12em; color:#086249; }
+          h1 { font-size:28px; line-height:1.15; margin:6px 0; }
+          h2 { font-size:20px; margin:0 0 4px; }
+          h3 { font-size:14px; margin:0 0 6px; }
+          p { margin:4px 0; }
+          .overview,.participant { margin-top:24px; }
+          .participant header { border-bottom:2px solid #087653; padding-bottom:8px; break-after:avoid; }
+          .tile { border:1px solid #d7e0e7; border-radius:8px; margin-top:10px; padding:10px 12px; break-inside:avoid; }
+          table { width:100%; border-collapse:collapse; margin-top:10px; }
+          th,td { border-bottom:1px solid #d7e0e7; padding:8px 5px; text-align:left; }
+          tr { break-inside:avoid; }
+          button { margin:16px 0; padding:10px 14px; font:inherit; }
+          @media print { body { margin:0; padding:0; } button { display:none; } .overview + .participant { break-before:page; } }
+        </style></head><body>
+        <header class="banner"><div class="brand">TKD ACADEMY</div><h1>${title}</h1><p>Sala ${esc(code)} · ${total} questões</p></header>
+        <button type="button" id="save-report">Imprimir ou salvar como PDF</button>
+        ${summary}${detail}</body></html>`);
       report.document.close();
       report.document.getElementById('save-report').onclick=()=>report.print();
       report.focus();
@@ -275,10 +295,9 @@ function liveQuiz() {
         button.onclick=()=>refresh('grade',{step:state.responses[+button.dataset.grade].step??state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
       const report=view.querySelector('[data-export-report]');
-      if(report) report.onclick=()=>exportReport(state.report);
-      for(const button of view.querySelectorAll('[data-host-report]')) {
-        button.onclick=()=>exportReport(state.host_reports[Number(button.dataset.hostReport)]);
-      }
+      if(report) report.onclick=()=>exportReport([state.report]);
+      const groupReport=view.querySelector('[data-host-report]');
+      if(groupReport) groupReport.onclick=()=>exportReport(state.host_reports,true);
       const advance=view.querySelector('[data-advance]');
       if(advance) advance.onclick=()=>{
         if(state.self_paced&&state.phase==='question'&&!confirm('Encerrar a atividade agora? As questões não respondidas ficarão em branco.')) return;
