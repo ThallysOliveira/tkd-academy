@@ -78,6 +78,19 @@ const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').repl
 async function recoverPassword(){sessionStorage.removeItem('tkda-admin-oauth-relay');const email=document.querySelector('#auth-form [name=email]');if(!email?.reportValidity())return;try{const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));const challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));sessionStorage.setItem(oauthKey,verifier);sessionStorage.setItem('tkda-auth-flow','recovery');await req('/auth/v1/recover?redirect_to='+encodeURIComponent(redirect),{method:'POST',body:JSON.stringify({email:email.value.trim(),code_challenge:challenge,code_challenge_method:'s256'})});status('Se a conta existir e o envio estiver disponível, você receberá o link. Abra-o neste mesmo navegador e aba.');}catch(e){status('Não foi possível solicitar a recuperação. Tente novamente mais tarde.');}}
 function recoveryForm(){app.innerHTML='<h2>Redefinir senha</h2><form id="recovery-form"><label>Nova senha<input type="password" name="password" minlength="8" required autocomplete="new-password"></label><label>Confirme a senha<input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label><button class="primary" type="submit">Salvar nova senha</button><p id="account-status" role="status"></p></form>';const uid=userId();document.getElementById('recovery-form').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),password=f.get('password');if(password!==f.get('confirm')){status('As senhas devem ser iguais.');return}try{if(uid!==userId())throw Error('Sessão alterada.');await req('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})},await access());sessionStorage.removeItem('tkda-recovery-pending');render();status('Senha atualizada.');}catch(e){status(e.message)}}}
 const adminUrl='https://tkdacademy-admin.vercel.app/admin';
+const adminRelayKey='tkda-admin-oauth-relay-v2';
+const adminVerifierKey='tkda-admin-oauth-verifier-v2';
+const isAdminLoginPage=()=>location.origin===new URL(adminUrl).origin && location.pathname==='/admin';
+function rememberAdminLogin(key,value){
+ try { localStorage.setItem(key,JSON.stringify({value,expires:Date.now()+10*60*1000})); } catch {}
+}
+function takeAdminLogin(key){
+ try {
+  const pending=JSON.parse(localStorage.getItem(key)||'null');
+  localStorage.removeItem(key);
+  return pending?.expires>Date.now()?pending.value:null;
+ } catch { return null; }
+}
 function googleAuthorize(challenge){
  const params=new URLSearchParams({provider:'google',redirect_to:redirect,code_challenge:challenge,code_challenge_method:'s256'});
  location.assign(base+'/auth/v1/authorize?'+params.toString());
@@ -90,13 +103,15 @@ async function googleLogin(){
  const verifier=b64url(crypto.getRandomValues(new Uint8Array(32)));
  const challenge=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
  sessionStorage.setItem(oauthKey,verifier);
- if(location.href.startsWith(adminUrl)){
+ if(isAdminLoginPage()){
+  rememberAdminLogin(adminVerifierKey,verifier);
   const bridge=new URL(redirect);
   bridge.searchParams.set('admin_auth',challenge);
   location.assign(bridge.href);
   return;
  }
  sessionStorage.removeItem('tkda-admin-oauth-relay');
+ takeAdminLogin(adminRelayKey);
  googleAuthorize(challenge);
 }
 function startGoogleCallback(){
@@ -104,14 +119,16 @@ function startGoogleCallback(){
  const challenge=url.searchParams.get('admin_auth');
  if(location.origin===new URL(redirect).origin&&challenge&&/^[A-Za-z0-9_-]{43}$/.test(challenge)){
   sessionStorage.setItem('tkda-admin-oauth-relay','1');
+  rememberAdminLogin(adminRelayKey,true);
   history.replaceState(null,'','/');
   googleAuthorize(challenge);
   return;
  }
  return googleCallback();
 }
-async function googleCallback(){const url=new URL(location.href),code=url.searchParams.get('code');const error=url.searchParams.get('error_description')||url.searchParams.get('error');if(location.origin===new URL(redirect).origin && (code||error) && sessionStorage.getItem('tkda-admin-oauth-relay')==='1'){
+async function googleCallback(){const url=new URL(location.href),code=url.searchParams.get('code');const error=url.searchParams.get('error_description')||url.searchParams.get('error');if(location.origin===new URL(redirect).origin && (code||error) && (sessionStorage.getItem('tkda-admin-oauth-relay')==='1'||(!sessionStorage.getItem(oauthKey)&&takeAdminLogin(adminRelayKey)))){
   sessionStorage.removeItem('tkda-admin-oauth-relay');
+  takeAdminLogin(adminRelayKey);
   const target=new URL(adminUrl);
   if(code)target.searchParams.set('code',code);
   if(error)target.searchParams.set('error_description',error);
@@ -119,7 +136,17 @@ async function googleCallback(){const url=new URL(location.href),code=url.search
   location.replace(target.href);
   return;
  }
- const verifier=sessionStorage.getItem(oauthKey);if(!verifier||(!code&&!error))return;const recovery=sessionStorage.getItem('tkda-auth-flow')==='recovery';sessionStorage.removeItem('tkda-auth-flow');sessionStorage.removeItem(oauthKey);for(const k of ['code','error','error_code','error_description'])url.searchParams.delete(k);history.replaceState(null,'',url.pathname+url.search+url.hash);try{if(error)throw Error(error);const result=await req('/auth/v1/token?grant_type=pkce',{method:'POST',body:JSON.stringify({auth_code:code,code_verifier:verifier})});if(!result.access_token||!result.user?.id)throw Error('Não foi possível concluir o login.');persist(result);if(recovery){sessionStorage.setItem('tkda-recovery-pending','1');recoveryForm();return;}if(location.href.startsWith(adminUrl)){staffPanel();return;}render();await sync();await runNotes();await syncCards();await syncPreferences();status('Conta Google conectada.');}catch(e){render();status(e.message);}}
+ if(!code&&!error)return;
+ const savedAdminVerifier=isAdminLoginPage()?takeAdminLogin(adminVerifierKey):null;
+ const verifier=sessionStorage.getItem(oauthKey)||savedAdminVerifier;
+ if(!verifier){
+  if(isAdminLoginPage()){
+   history.replaceState(null,'','/admin');
+   render();
+   status('O navegador perdeu a solicitação de login. Tente novamente neste navegador.');
+  }
+  return;
+ }const recovery=sessionStorage.getItem('tkda-auth-flow')==='recovery';sessionStorage.removeItem('tkda-auth-flow');sessionStorage.removeItem(oauthKey);for(const k of ['code','error','error_code','error_description'])url.searchParams.delete(k);history.replaceState(null,'',url.pathname+url.search+url.hash);try{if(error)throw Error(error);const result=await req('/auth/v1/token?grant_type=pkce',{method:'POST',body:JSON.stringify({auth_code:code,code_verifier:verifier})});if(!result.access_token||!result.user?.id)throw Error('Não foi possível concluir o login.');persist(result);if(recovery){sessionStorage.setItem('tkda-recovery-pending','1');recoveryForm();return;}if(isAdminLoginPage()){staffPanel();return;}render();await sync();await runNotes();await syncCards();await syncPreferences();status('Conta Google conectada.');}catch(e){render();status(e.message);}}
 
 let cardTask=null;
 async function syncCards(){if(!session)return;if(cardTask)return cardTask;const uid=userId();cardTask=(async()=>{const assert=()=>{if(uid!==userId())throw Error('Sessão alterada.');};const remote=[];for(let off=0;;off+=500){assert();const page=await rest('study_cards?user_id=eq.'+encodeURIComponent(uid)+'&select=question_key,due_at,streak,updated_at&order=question_key&limit=500&offset='+off);remote.push(...page);if(page.length<500)break;}assert();const cards=local('cards',{}),dirty=local('cards-dirty',{});for(const r of remote){const c=cards[r.question_key];if(!c||r.updated_at>c.updated_at){cards[r.question_key]=r;delete dirty[r.question_key];}}setLocal('cards',cards);setLocal('cards-dirty',dirty);for(const [k,r] of Object.entries(dirty)){assert();const row={question_key:k,due_at:r.due_at,streak:r.streak,updated_at:r.updated_at};if(remote.some(x=>x.question_key===k)){await rest('study_cards?user_id=eq.'+encodeURIComponent(uid)+'&question_key=eq.'+encodeURIComponent(k),{method:'PATCH',body:JSON.stringify({due_at:r.due_at,streak:r.streak,updated_at:r.updated_at})});}else await rest('study_cards',{method:'POST',body:JSON.stringify(row)});assert();const pending=local('cards-dirty',{});if(pending[k]?.updated_at===r.updated_at){delete pending[k];setLocal('cards-dirty',pending);}}})().finally(()=>cardTask=null);return cardTask.then(()=>{if(uid===userId()&&Object.keys(local('cards-dirty',{})).length)return syncCards();});}
