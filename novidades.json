@@ -28,5 +28,13 @@
       "Administradores conseguem localizar contas e identificar mais rapidamente suas permissões e o estado de cada atendimento.",
       "O painel de administração usa cartões menores, botões padronizados e formulários mais compactos para gerenciar avisos e conteúdos."
     ]
+  },
+  {
+    "id": "2026-12-04.4",
+    "date": "2026-12-04",
+    "title": "Histórico de acessos no painel administrativo",
+    "items": [
+      "A administração pode consultar os acessos ao Centro de Estudos por dia, com totais para visitantes e sessões que começaram com uma conta conectada."
+    ]
   }
 ]

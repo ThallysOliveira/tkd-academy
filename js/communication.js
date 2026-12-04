@@ -21,6 +21,7 @@ function adminHome(){
     ['Pessoas',[
       ['contas','Contas e permissões',registeredStudyAccounts],
       ['alunos','Cadastro de alunos',()=>staffPanel(true)],
+      ['historico-acessos','Acessos · 30 dias',showStudyAccessReport],
       ['acessos','Online agora',showOnlineNow]]],
     ['Conteúdo',[
       ['banco','Banco de conteúdo',adminContent],
