@@ -284,3 +284,8 @@ body.menu-open{overflow:hidden}main{width:min(100%,1120px);max-width:1120px;marg
 .live-roster-overview div { border:1px solid var(--line); border-radius:8px; padding:6px; min-width:0; }
 .live-roster-overview dt { font-size:12px; line-height:1.25; }
 .live-roster-overview dd { font-size:20px; font-weight:700; margin:0; }
+
+.study-resume { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; margin-bottom:16px; }
+#app .study-resume .study-card { display:grid; gap:3px; text-align:start; border:1px solid var(--line); border-inline-start:4px solid var(--study-accent,#087653); border-radius:12px; padding:12px 14px; }
+.study-resume small { color:var(--sub); }
+body .study-mobile-nav button[aria-current="page"] { color:var(--ink) !important; background:var(--surface) !important; box-shadow:inset 0 -3px var(--study-accent,#087653); font-weight:750; }
