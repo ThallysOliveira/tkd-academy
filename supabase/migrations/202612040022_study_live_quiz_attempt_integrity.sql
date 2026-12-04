@@ -1,11 +1,12 @@
 begin;
-alter table tkd_private.live_quiz_players add column invalidated boolean not null default false, add column device_key uuid;
+alter table tkd_private.live_quiz_players add column invalidated boolean not null default false, add column device_key uuid, add column review_pending boolean not null default false, add column review_id uuid not null default gen_random_uuid();
 create or replace function public.study_live_quiz(op text, args jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  r tkd_private.live_quiz_rooms;
  participant uuid;
  attempt_invalid boolean;
+ attempt_pending boolean;
  q jsonb;
  is_host boolean;
  grading_step integer;
@@ -36,7 +37,7 @@ begin
   return jsonb_build_object('token',participant);
  end if;
  if not is_host then
-  select token,invalidated into participant,attempt_invalid from tkd_private.live_quiz_players where room=r.code and token::text=args->>'token';
+  select token,invalidated,review_pending into participant,attempt_invalid,attempt_pending from tkd_private.live_quiz_players where room=r.code and token::text=args->>'token';
   if not found then raise exception 'Participante não encontrado.'; end if;
  end if;
 
@@ -45,12 +46,20 @@ begin
  end if;
  q:=r.questions->r.step;
  if op='invalidate' and participant is not null then
-  if r.phase in ('question','reveal') and not (r.self_paced and r.step>=jsonb_array_length(r.questions)) then
-   update tkd_private.live_quiz_players set invalidated=true where room=r.code and token=participant;
-   attempt_invalid:=true;
+  if not attempt_invalid and r.phase in ('question','reveal') and not (r.self_paced and r.step>=jsonb_array_length(r.questions)) then
+   update tkd_private.live_quiz_players set review_pending=true where room=r.code and token=participant;
+   attempt_pending:=true;
   end if;
+ elsif op='review_exit' and is_host then
+  if r.phase not in ('question','reveal') or jsonb_typeof(args->'accept') is distinct from 'boolean' then
+   raise exception 'Não é possível revisar esta tentativa.';
+  end if;
+  update tkd_private.live_quiz_players
+   set review_pending=false, invalidated=not (args->>'accept')::boolean
+   where room=r.code and review_id::text=args->>'review_id' and review_pending;
+  if not found then raise exception 'Esta solicitação já foi resolvida.'; end if;
  elsif op='answer' then
-  if participant is null or attempt_invalid or r.phase<>'question' or q is null or r.step is distinct from (args->>'step')::integer then
+  if participant is null or attempt_invalid or attempt_pending or r.phase<>'question' or q is null or r.step is distinct from (args->>'step')::integer then
    raise exception 'Esta resposta não pode ser registrada.';
   end if;
   if q->>'format'='open' then
@@ -69,6 +78,10 @@ begin
  elsif op='advance' and is_host then
   if r.phase is distinct from args->>'phase' or r.step is distinct from (args->>'step')::integer then
    raise exception 'A etapa da sala mudou.';
+  end if;
+  if ((r.self_paced and r.phase='question') or (r.phase='reveal' and r.step+1>=jsonb_array_length(r.questions)))
+     and exists(select 1 from tkd_private.live_quiz_players where room=r.code and review_pending) then
+   raise exception 'Decida sobre as tentativas em pausa antes de encerrar.';
   end if;
   if r.phase='question' and exists(select 1 from tkd_private.live_quiz_answers where room=r.code and (r.self_paced or step=r.step) and written is not null and graded is null and exists(select 1 from tkd_private.live_quiz_players p where p.room=r.code and p.token=player and not p.invalidated)) then raise exception 'Avalie todas as respostas recebidas antes de avançar.'; end if;
   update tkd_private.live_quiz_rooms set
@@ -98,7 +111,7 @@ begin
    into final_reports from tkd_private.live_quiz_players p where p.room=r.code and (is_host or (p.token=participant and not p.invalidated));
  end if;
  return jsonb_build_object(
-  'phase',r.phase,'invalidated',coalesce(attempt_invalid,false),'self_paced',r.self_paced,'step',r.step,'total',jsonb_array_length(r.questions),
+  'phase',r.phase,'invalidated',coalesce(attempt_invalid,false),'review_pending',coalesce(attempt_pending,false),'self_paced',r.self_paced,'step',r.step,'total',jsonb_array_length(r.questions),
   'question',case when r.phase='question' then q-'correct'-'sample'-'explanation'-'page' when r.phase='reveal' then q end,
   'players',(select count(*) from tkd_private.live_quiz_players where room=r.code),
   'answered',(select count(*) from tkd_private.live_quiz_answers where room=r.code and step=r.step),
@@ -106,13 +119,13 @@ begin
   'submitted',exists(select 1 from tkd_private.live_quiz_answers where room=r.code and step=r.step and player=participant),
   'roster',case when is_host and r.phase in ('lobby','question','reveal') then (
    select case when r.self_paced then (
-    select coalesce(jsonb_agg(jsonb_build_object('nickname',p.nickname,'invalidated',p.invalidated,'progress',
+    select coalesce(jsonb_agg(jsonb_build_object('nickname',p.nickname,'invalidated',p.invalidated,'review_pending',p.review_pending,'review_id',p.review_id,'progress',
       (select count(*) from tkd_private.live_quiz_answers a where a.room=p.room and a.player=p.token)
     ) order by p.nickname,p.token),'[]'::jsonb)
     from tkd_private.live_quiz_players p where p.room=r.code
    ) else (
    select coalesce(jsonb_agg(jsonb_build_object(
-    'nickname',p.nickname,'invalidated',p.invalidated,'submitted',a.player is not null,'choice',a.choice,'written',a.written
+    'nickname',p.nickname,'invalidated',p.invalidated,'review_pending',p.review_pending,'review_id',p.review_id,'submitted',a.player is not null,'choice',a.choice,'written',a.written
    ) order by a.player is null,p.nickname,p.token),'[]'::jsonb)
    from tkd_private.live_quiz_players p
    left join tkd_private.live_quiz_answers a on a.room=p.room and a.player=p.token and a.step=r.step
