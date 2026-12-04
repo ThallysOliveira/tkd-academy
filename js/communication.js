@@ -1,4 +1,5 @@
 const opsCloud=window.tkdCloud;
+const adminStatusClass=location.pathname==='/admin'?'badge rounded-pill admin-status':'admin-status';
 const opsRoles={student:'Aluno',instructor:'Instrutor',admin:'Administrador'};
 const opsDate=value=>new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
 function opsRpc(name,args){return opsCloud.rest('rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
@@ -37,7 +38,7 @@ function adminHome(){
   const workspace=document.getElementById('admin-workspace');
   const menu=document.createElement('section');
   menu.className='admin-menu';
-  menu.innerHTML='<button type="button" class="admin-menu-toggle" aria-expanded="false" aria-controls="admin-sections">☰ Menu</button><nav id="admin-sections" aria-label="Menu administrativo"></nav>';
+  menu.innerHTML='<button type="button" class="admin-menu-toggle btn btn-sm btn-outline-secondary" aria-expanded="false" aria-controls="admin-sections">☰ Menu</button><nav id="admin-sections" aria-label="Menu administrativo"></nav>';
   const nav=menu.querySelector('nav'), toggle=menu.querySelector('button');
   for(const [name,items] of groups){
     const section=document.createElement('details');
@@ -63,7 +64,7 @@ function adminHome(){
 function registeredStudyAccounts(){
   const page=opsPage('Contas e permissões',()=>staffPanel());
   const box=page.querySelector('.content');
-  box.innerHTML='<form><label>Nome ou e-mail<input type="search" maxlength="254"></label><button>Buscar contas</button></form><div class="stack"></div><button data-more hidden>Carregar mais</button>';
+  box.innerHTML='<form class="admin-search"><label>Nome ou e-mail<input class="form-control form-control-sm" type="search" maxlength="254"></label><button class="primary btn btn-sm btn-primary">Buscar contas</button></form><div class="stack"></div><button data-more hidden>Carregar mais</button>';
   const list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
   let offset=0,search='',revision=0;
   async function load(reset){
@@ -74,11 +75,11 @@ function registeredStudyAccounts(){
       const rows=await opsRpc('accounts_manage_list',{page_offset:offset,search_text:search});
       if(ticket!==revision||!page.isConnected)return;
       for(const row of rows){
-        const card=document.createElement('article');card.className='tile';
-        card.innerHTML='<h3>'+esc(row.display_name)+'</h3><p>'+esc(row.email||'')+'</p><small>'+esc(rankLabel(row))+' · '+opsRoles[row.role]+' · '+(row.confirmed?'Confirmada':'Aguardando confirmação')+'</small>';
+        const card=document.createElement('article');card.className='tile admin-account';
+        card.innerHTML='<h3>'+esc(row.display_name)+'</h3><p>'+esc(row.email||'')+'</p><div class="admin-meta"><small>'+esc(rankLabel(row))+'</small><span class="'+adminStatusClass+'">'+opsRoles[row.role]+'</span><span class="'+adminStatusClass+'">'+(row.confirmed?'Confirmada':'Aguardando confirmação')+'</span></div>';
         if(row.account_id!==opsCloud.userId()){
           const form=document.createElement('form');
-          form.innerHTML='<label>Permissão<select>'+Object.entries(opsRoles).map(([key,v])=>'<option value="'+key+'" '+(key===row.role?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="line"><button>Salvar permissão</button><button class="danger" type="button">Excluir conta</button></div>';
+          form.innerHTML='<label>Permissão<select class="form-select form-select-sm">'+Object.entries(opsRoles).map(([key,v])=>'<option value="'+key+'" '+(key===row.role?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="line"><button class="primary btn btn-sm btn-primary">Salvar permissão</button><button class="danger btn btn-sm btn-outline-danger" type="button">Excluir conta</button></div>';
           const change=async(action,confirmation)=>{
             for(const b of form.elements)b.disabled=true;
             try{await opsRpc('manage_account',{target:row.account_id,action,expected_role:row.role,confirmation});await load(true);opsStatus(page,action==='delete'?'Conta excluída.':'Permissão atualizada.')}
@@ -103,7 +104,7 @@ function studentSupport(){
 }
 function supportInbox(){
   const page=opsPage('Atendimentos',()=>staffPanel()),box=page.querySelector('.content');
-  box.innerHTML='<label>Atendimentos<select data-folder><option value="open">Em andamento</option><option value="closed">Encerrados</option></select></label><div class="stack"></div><div class="line"><button data-refresh>Atualizar</button><button data-more hidden>Mais conversas</button></div>';
+  box.innerHTML='<label>Atendimentos<select class="form-select form-select-sm" data-folder><option value="open">Em andamento</option><option value="closed">Encerrados</option></select></label><div class="stack"></div><div class="line"><button data-refresh>Atualizar</button><button data-more hidden>Mais conversas</button></div>';
   const list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
   let offset=0,busy=false;
   async function load(reset){
@@ -112,7 +113,7 @@ function supportInbox(){
     const closed=folder.value==='closed';
     try{const rows=await opsRpc('support_folder',{closed,page_offset:reset?0:offset});
       if(reset){list.replaceChildren();offset=0}
-      for(const row of rows){const b=document.createElement('button');b.className='tile thread';b.innerHTML='<strong>'+esc(row.label)+'</strong><small>'+(closed?'Encerrado':row.from_staff?'Respondido':'Aguardando resposta')+' · '+opsDate(row.created_at)+'</small><span>'+esc(row.body.slice(0,100))+'</span>';b.onclick=()=>supportChat(row.owner_id,true,row.label);list.append(b)}
+      for(const row of rows){const b=document.createElement('button');b.className='tile thread';b.innerHTML='<strong>'+esc(row.label)+'</strong><div class="admin-meta"><span class="'+adminStatusClass+'">'+(closed?'Encerrado':row.from_staff?'Respondido':'Aguardando resposta')+'</span><small>'+opsDate(row.created_at)+'</small></div><span>'+esc(row.body.slice(0,100))+'</span>';b.onclick=()=>supportChat(row.owner_id,true,row.label);list.append(b)}
       offset+=rows.length;more.hidden=rows.length<50;opsStatus(page,offset?'':'Nenhuma conversa por enquanto.');
     }catch(e){opsStatus(page,e.message)}finally{busy=false;folder.disabled=false}
   }

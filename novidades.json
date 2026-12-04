@@ -19,5 +19,14 @@
       "Consulte a Biblioteca em cartões mais compactos e identifique as ações principais pelos botões verdes.",
       "Configure simulados com campos e botões mais consistentes. Os temas claro e escuro continuam disponíveis."
     ]
+  },
+  {
+    "id": "2026-12-04.3",
+    "date": "2026-12-04",
+    "title": "Painel administrativo mais compacto",
+    "items": [
+      "Administradores conseguem localizar contas e identificar mais rapidamente suas permissões e o estado de cada atendimento.",
+      "O painel de administração usa cartões menores, botões padronizados e formulários mais compactos para gerenciar avisos e conteúdos."
+    ]
   }
 ]

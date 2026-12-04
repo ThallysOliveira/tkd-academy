@@ -1,0 +1,98 @@
+/* Bootstrap components and the administrative workspace share these tokens. */
+.admin-app {
+  --admin-primary:#087454;
+  --admin-hover:#065840;
+  --admin-focus:#2b7eb8;
+  --admin-danger:#a7223c;
+}
+.admin-app body.dark {
+  --admin-primary:#087454;
+  --admin-hover:#096247;
+  --admin-focus:#9ccfff;
+  --admin-danger:#ffabb8;
+  color-scheme:dark;
+}
+.admin-app header.topbar {min-height:64px}
+.admin-app #app {
+  padding:clamp(.85rem,2vw,1.5rem);
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.admin-app #app h2 {font-size:clamp(1.25rem,2vw,1.55rem);margin:0 0 .85rem;font-weight:750}
+.admin-app #app h3 {font-size:1rem;font-weight:700}
+.admin-app #app :is(.tile,.member-row,.study-post) {
+  padding:.75rem .9rem;
+  border-radius:.7rem;
+  box-shadow:none;
+}
+.admin-app #app .tile strong {font-size:.95rem}
+.admin-app #app .stack {gap:.5rem;margin-block:.7rem}
+.admin-app #app .thread {gap:.2rem}
+.admin-app #app .thread:hover {border-color:var(--admin-primary)}
+.admin-app #app button:not(.notice-photo),
+.admin-app .admin-menu-toggle {
+  --bs-btn-color:var(--ink);
+  --bs-btn-bg:var(--surface);
+  --bs-btn-border-color:var(--line);
+  --bs-btn-hover-color:var(--ink);
+  --bs-btn-hover-bg:var(--surface);
+  --bs-btn-hover-border-color:var(--admin-primary);
+  max-width:100%;
+  min-height:40px;
+  padding:.5rem .75rem;
+  border-radius:.6rem;
+  font-size:.875rem;
+  line-height:1.25;
+  font-weight:650;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.admin-app #app button:not(.primary,.danger,.thread,.notice-photo):hover:not(:disabled) {border-color:var(--admin-primary)}
+.admin-app #app .primary {
+  background:var(--admin-primary);
+  border-color:var(--admin-primary);
+  color:#fff;
+}
+.admin-app #app .primary:hover:not(:disabled) {background:var(--admin-hover);color:#fff}
+.admin-app #app .danger {color:var(--admin-danger);border-color:currentColor;background:var(--surface)}
+.admin-app :is(button,a,summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--admin-focus);
+  outline-offset:2px;
+}
+.admin-app #app :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  color:var(--ink);
+  background-color:var(--surface);
+  border:1px solid var(--line);
+  border-radius:.55rem;
+  min-width:0;
+  max-width:100%;
+  font-size:.9rem;
+}
+.admin-app #app .admin-search {
+  display:flex;
+  align-items:end;
+  gap:.5rem;
+  flex-wrap:wrap;
+}
+.admin-app #app .admin-search label {flex:1 1 12rem;min-width:0}
+.admin-app #app .admin-status {
+  width:fit-content;
+  max-width:100%;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line);
+  font-weight:650;
+  white-space:normal;
+  text-align:start;
+}
+.admin-app #app .admin-meta {display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.admin-app #app .admin-account p {margin-block:.1rem .35rem}
+.admin-app #app .admin-account details {margin:.3rem 0 0}
+.admin-app .admin-menu {padding:.6rem}
+.admin-app .admin-menu :is(summary,a) {padding:.45rem .65rem;font-size:.875rem}
+.admin-app .admin-menu a[aria-current=page] {background:#174f43;color:#fff}
+.admin-app #app .actions {gap:.5rem}
+@media(max-width:760px) {
+  .admin-app .admin-menu {padding:0}
+  .admin-app .admin-menu-toggle {display:inline-flex}
+}
