@@ -1,0 +1,20 @@
+{
+  "id": "/admin",
+  "name": "TKD Academy Administração",
+  "short_name": "TKD Admin",
+  "description": "Administração do Centro de Estudos",
+  "lang": "pt-BR",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#14243b",
+  "theme_color": "#14243b",
+  "icons": [
+    {
+      "src": "/assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

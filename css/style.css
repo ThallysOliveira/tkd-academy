@@ -300,3 +300,12 @@ body .study-mobile-nav button[aria-current="page"] { color:var(--ink) !important
 .study-welcome-features span { color:var(--sub); font-size:14px; }
 .study-welcome-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .study-welcome-actions button { min-height:44px; flex:1 1 180px; }
+
+.admin-shortcuts { display:none; }
+.admin-app :is(.study-mobile-nav,#menu-toggle,.wt-reference,#register-cloud) { display:none !important; }
+.admin-app .admin-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:16px 0; }
+.admin-app .admin-shortcuts :is(a,button) { display:inline-flex; align-items:center; min-height:44px; }
+.admin-app #app { max-width:1040px; margin-inline:auto; }
+.admin-app #content-form { display:grid; gap:12px; }
+.admin-app #content-form label { min-width:0; }
+.admin-app #content-form input[type=checkbox] { width:auto; }
