@@ -25,7 +25,7 @@ function liveQuizFinalResult(state,host) {
     individualResultRows(result.questions);
 }
 
-function liveQuiz() {
+function liveQuiz(focusCode=false) {
   const root=document.createElement('section');
   root.className='live-quiz';
   app.replaceChildren(root);
@@ -169,6 +169,7 @@ function liveQuiz() {
     };
   }
   const join=root.querySelector('[data-join]');
+  if(focusCode) join.elements.code.focus({preventScroll:false});
   const lastRoomKey='tkda-live-last-room';
   let joining=false;
 
@@ -223,6 +224,7 @@ function liveQuiz() {
   };
 
   function connect(code,token,host,initialState) {
+    root.dataset.roomRole=host?'host':'student';
     join.hidden=true;
     hostPanel.closest('.quiz-room-setup').hidden=true;
     const room=root.querySelector('[data-room]');
@@ -300,7 +302,7 @@ function liveQuiz() {
       activeAttempt=false;
       last='';
       try { sessionStorage.setItem(pendingKey,token); } catch {}
-      view.innerHTML='<h3>Tentativa em pausa</h3><p>Aguarde a decisão do instrutor.</p>';
+      view.innerHTML='<h3>Tentativa em pausa</h3><p class="live-answer-status" role="status">Aguarde a decisão do instrutor.</p>';
       sendExit();
     }
     function visibilityChanged() {
@@ -327,6 +329,7 @@ function liveQuiz() {
       window.addEventListener('online',sendExit);
     }
     function draw(state) {
+      root.dataset.phase=state.phase;
       if(exitDetected) return;
       if(!host) {
         activeAttempt=['question','reveal'].includes(state.phase)&&!(state.self_paced&&state.step>=state.total);
@@ -359,9 +362,9 @@ function liveQuiz() {
         ${state.phase==='lobby'?'<p>Aguardando o início.</p>':''}
         ${state.self_paced&&state.phase==='question'&&!question?`<p>${host?'A turma pode responder no próprio ritmo.':'Você respondeu a todas as perguntas. Aguarde o encerramento para ver seu resultado.'}</p>`:''}
         ${state.phase==='finished'?liveQuizFinalResult(state,host):''}
-        ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><h3 data-live-question>${esc(question.title)}</h3>
+        ${question?`<p class="tag">Questão ${state.step+1} de ${state.total}${question.level ? " · "+esc(question.level) : ""}</p><progress class="live-progress" aria-label="Progresso da atividade" max="${state.total}" value="${state.step+1}"></progress><h3 data-live-question>${esc(question.title)}</h3>
           ${state.phase==='question'&&!host&&!(state.submitted ?? state.choice!==null)&&question.format!=='open'?question.choices.map((choice,i)=>'<button class="option" data-answer="'+i+'">'+'<span class="letter">'+String.fromCharCode(65+i)+'</span><span>'+esc(choice)+'</span></button>').join(''):''}
-          ${state.phase==='question'&&!host&&(state.submitted ?? state.choice!==null)?'<p>Resposta registrada. Aguarde o gabarito.</p>':''}
+          ${state.phase==='question'&&!host&&(state.submitted ?? state.choice!==null)?'<p class="live-answer-status" role="status">Resposta salva. Aguarde o gabarito.</p>':''}
           ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
