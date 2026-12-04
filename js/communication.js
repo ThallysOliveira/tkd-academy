@@ -12,31 +12,53 @@ function opsPage(title,back){
   return page;
 }
 function opsStatus(page,text){page.querySelector('[role=status]').textContent=text}
-function adminHome(page){
-  page.className='ops';
-  page.innerHTML='<section class="admin-hero"><h2>Administração</h2><p>Centro de Estudos · TKD Academy</p><div class="admin-hero-actions"><button class="primary" onclick="adminContent()">Criar pergunta</button><button onclick="noticeCenter(true)">Criar aviso</button></div></section>';
+function adminHome(){
   const groups=[
-    ['Atendimento e contas',[
-      ['Chat de suporte','Leia conversas e responda aos alunos.',supportInbox],
-      ['Contas e permissões','Busque uma conta, confira a graduação e gerencie o acesso.',registeredStudyAccounts],
-      ['Cadastro de alunos','Adicione alunos à lista e atualize graduações.',()=>staffPanel(true)],
-      ['Online agora','Veja os acessos ativos.',showOnlineNow]]],
-    ['Comunicação e conteúdo',[
-      ['Central de avisos','Publique novidades ou peça feedback.',()=>noticeCenter(true)],
-      ['Publicações','Edite os conteúdos do mural.',()=>studyPosts(true)],
-      ['Banco de questões','Gerencie perguntas, glossário e materiais.',adminContent],
-      ['Sugestões e correções','Consulte o feedback recebido.',adminFeedback],
-      ['Acervo de movimentos','Organize as técnicas da biblioteca.',adminMotions],
-      ['Backup de conteúdo','Exporte uma cópia do acervo.',adminBackup]]]
+    ['Atendimento',[
+      ['suporte','Conversas',supportInbox],
+      ['feedback','Sugestões e correções',adminFeedback]]],
+    ['Pessoas',[
+      ['contas','Contas e permissões',registeredStudyAccounts],
+      ['alunos','Cadastro de alunos',()=>staffPanel(true)],
+      ['acessos','Online agora',showOnlineNow]]],
+    ['Conteúdo',[
+      ['banco','Banco de conteúdo',adminContent],
+      ['movimentos','Acervo de movimentos',adminMotions],
+      ['publicacoes','Publicações',()=>studyPosts(true)],
+      ['avisos','Central de avisos',()=>noticeCenter(true)]]],
+    ['Sistema',[
+      ['backup','Backup de conteúdo',adminBackup],
+      ['perfil','Minha conta',()=>opsCloud.render()]]]
   ];
-  for(const [title,items] of groups){
-    const h=document.createElement('h3');h.textContent=title;
-    const grid=document.createElement('div');grid.className='ops-group';
-    for(const [name,description,action] of items){
-      const b=document.createElement('button');b.className='tile';b.innerHTML='<strong>'+name+'</strong><small>'+description+'</small>';b.onclick=()=>action();grid.append(b);
+  const params=new URLSearchParams(location.search);
+  const route=params.has('avisos')?'avisos':params.get('area');
+  const routes=groups.flatMap(([,items])=>items);
+  const [active,label,open]=routes.find(([id])=>id===route)||routes[0];
+  const workspace=document.getElementById('admin-workspace');
+  const menu=document.createElement('section');
+  menu.className='admin-menu';
+  menu.innerHTML='<button type="button" class="admin-menu-toggle" aria-expanded="false" aria-controls="admin-sections">☰ Menu</button><nav id="admin-sections" aria-label="Menu administrativo"></nav>';
+  const nav=menu.querySelector('nav'), toggle=menu.querySelector('button');
+  for(const [name,items] of groups){
+    const section=document.createElement('details');
+    section.open=items.some(([id])=>id===active);
+    const summary=document.createElement('summary');summary.textContent=name;section.append(summary);
+    for(const [id,text] of items){
+      const link=document.createElement('a');link.href='/admin?area='+id;link.textContent=text;
+      if(id===active)link.setAttribute('aria-current','page');
+      section.append(link);
     }
-    page.append(h,grid);
+    nav.append(section);
   }
+  const studies=document.createElement('a');studies.href='https://tkdacademyv2.vercel.app/';studies.textContent='Abrir Centro de Estudos';nav.append(studies);
+  function expand(value){toggle.setAttribute('aria-expanded',String(value));menu.classList.toggle('expanded',value)}
+  toggle.onclick=()=>expand(toggle.getAttribute('aria-expanded')!=='true');
+  menu.onkeydown=e=>{if(e.key==='Escape'){expand(false);toggle.focus()}};
+  workspace.querySelector('.admin-menu')?.remove();
+  workspace.prepend(menu);
+  document.title=label+' · TKD Academy Admin';
+  noticeBell.onclick=()=>location.assign('/admin?area=avisos');
+  open();
 }
 function registeredStudyAccounts(){
   const page=opsPage('Contas e permissões',()=>staffPanel());
@@ -64,7 +86,9 @@ function registeredStudyAccounts(){
           };
           form.onsubmit=e=>{e.preventDefault();const role=form.querySelector('select').value;if(role!==row.role&&confirm('Dar a '+row.email+' a permissão de '+opsRoles[role]+'?'))change(role,'')};
           form.querySelector('.danger').onclick=()=>{const email=prompt('Excluir definitivamente esta conta, seu histórico, publicações e salas vinculadas? Digite o e-mail '+row.email+' para confirmar.');if(email!==null)change('delete',email)};
-          card.append(form);
+          const actions=document.createElement('details');
+          const summary=document.createElement('summary');summary.textContent='Gerenciar conta';
+          actions.append(summary,form);card.append(actions);
         }else card.insertAdjacentHTML('beforeend','<p>Sua conta administrativa</p>');
         list.append(card);
       }
@@ -192,5 +216,5 @@ async function configurePush(box){
 noticeBadge();
 setInterval(()=>{if(!document.hidden)noticeBadge()},60000);
 window.addEventListener('focus',noticeBadge);
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='open-notices')noticeCenter()});
-if(new URLSearchParams(location.search).has('avisos'))window.addEventListener('load',()=>noticeCenter(),{once:true});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='open-notices'){if(adminEntry)location.assign('/admin?area=avisos');else noticeCenter()}});
+if(!adminEntry&&new URLSearchParams(location.search).has('avisos'))window.addEventListener('load',()=>noticeCenter(),{once:true});

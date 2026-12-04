@@ -17,3 +17,25 @@
 .ops .bubble p,.ops .notice p {white-space:pre-wrap}
 #notice-bell {position:relative;display:inline-grid;place-items:center;padding:.4rem;min-width:2.5rem}
 #notice-bell span:not([hidden]) {position:absolute;inset:.18rem .16rem auto auto;border-radius:50%;width:.55rem;height:.55rem;background:#e15448}
+.admin-menu {min-width:0;align-self:start;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.admin-menu nav {display:grid;gap:4px;margin:0;overflow:visible;align-items:stretch}
+.admin-menu summary,.admin-menu a {display:block;line-height:1.35;padding:10px 12px;border-radius:8px}
+.admin-menu summary {display:list-item;cursor:pointer;font-weight:650}
+.admin-menu a {margin-inline-start:12px;color:inherit;text-decoration:none}
+.admin-menu a[aria-current=page] {background:#174f43;color:#fff;font-weight:650}
+.admin-menu a:not([aria-current]):hover {text-decoration:underline}
+.admin-menu nav>a {margin:8px 0 0;border-top:1px solid var(--line);font-size:.86rem}
+.admin-menu-toggle {display:none}
+.admin-app #admin-workspace:has(.admin-menu) {display:grid;grid-template-columns:minmax(12rem,15rem) minmax(0,1fr);align-items:start;gap:18px;margin-top:18px}
+.admin-app #admin-workspace:has(.admin-menu) #app {margin:0;width:100%;box-sizing:border-box;min-width:0}
+.admin-app #content-editor,.admin-app .ops .tile details {margin-block:.75rem}
+.admin-app #content-editor>summary,.admin-app .ops .tile summary {cursor:pointer;font-weight:650;padding-block:.5rem}
+.admin-app #admin-workspace:has(.admin-menu) button[onclick="staffPanel()"],
+.admin-app #admin-workspace:has(.admin-menu) .ops:has([data-refresh], [data-accounts], input[type=search], form [name=kind])>[data-back] {display:none}
+@media(max-width:760px){
+ .admin-app #admin-workspace:has(.admin-menu) {grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
+ .admin-menu {padding:0;border:0;background:transparent}
+ .admin-menu-toggle {display:inline-flex;align-items:center;min-height:44px}
+ .admin-menu nav {display:none}
+ .admin-menu.expanded nav {display:grid;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+}
