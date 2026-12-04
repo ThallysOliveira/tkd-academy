@@ -309,3 +309,25 @@ body .study-mobile-nav button[aria-current="page"] { color:var(--ink) !important
 .admin-app #content-form { display:grid; gap:12px; }
 .admin-app #content-form label { min-width:0; }
 .admin-app #content-form input[type=checkbox] { width:auto; }
+
+.admin-app .admin-shortcuts {
+  padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--surface);
+}
+.admin-hero { padding:clamp(18px,4vw,32px); background:#14243b; color:#fff; border-radius:16px; }
+.admin-hero h2 { margin:0; font-size:clamp(24px,4vw,34px); }
+.admin-hero p { margin:8px 0 16px; }
+.admin-hero-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.admin-hero-actions button { min-height:44px; }
+.admin-hero-actions button:not(.primary) { color:var(--ink); background:var(--surface); }
+.admin-content-filters { display:grid; grid-template-columns:2fr 1fr; gap:12px; align-items:end; }
+.admin-content-filters label { display:grid; gap:5px; min-width:0; }
+.admin-app #content-form textarea { min-height:80px; }
+.admin-app #content-original { margin:16px 0; }
+.admin-app #content-original summary { cursor:pointer; font-weight:700; }
+.admin-app #content-original label { display:block; margin-top:10px; }
+#original-results { display:grid; gap:6px; margin-top:8px; }
+#original-results button { text-align:start; overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .admin-content-filters { grid-template-columns:1fr; }
+  .admin-hero-actions button { flex:1 1 170px; }
+}
