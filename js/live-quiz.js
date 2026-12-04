@@ -12,6 +12,7 @@ function liveQuizFinalResult(state,host) {
     const reports=state.host_reports||[];
     return '<h3>Resultado final</h3>'+(reports.length?'<button type="button" class="primary" data-host-report>Salvar relatório geral em PDF</button>'+reports.map(report=>{
       const score=report.questions.filter(question=>question.correct===true).length;
+      if(report.invalidated) return '<p><strong>'+esc(report.nickname)+'</strong> · Tentativa cancelada</p>';
       return '<details class="tile"><summary>'+esc(report.nickname)+' · '+score+' de '+report.questions.length+' acertos</summary>'+
         individualResultRows(report.questions)+'</details>';
     }).join(''):'<p>Nenhum relatório disponível nesta sala.</p>');
@@ -32,12 +33,12 @@ function liveQuiz() {
     <div class="quiz-room-setup"><section class="quiz-panel"><h3>Entrar em uma sala</h3><form data-join>
       <label>Código da sala<input name="code" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"></label>
       <label>Apelido<input name="nickname" required maxlength="24" autocomplete="off"></label>
-      <button class="primary">Entrar na sala</button>
+      <p>Durante a prova, trocar de aba, sair do app ou recarregar a página pausa sua tentativa até o instrutor decidir.</p><button class="primary">Entrar na sala</button>
     </form></section>
     <section class="quiz-panel" data-host></section></div><div data-room></div><p role="status"></p>`;
   const status=root.querySelector('[role=status]');
-  const rpc=(op,args)=>{
-    const options={method:'POST',body:JSON.stringify({op,args})};
+  const rpc=(op,args,keepalive=false)=>{
+    const options={method:'POST',keepalive,body:JSON.stringify({op,args})};
     return tkdCloud.publicRest('rpc/study_live_quiz',options);
   };
   const hostPanel=root.querySelector('[data-host]');
@@ -173,7 +174,25 @@ function liveQuiz() {
     const values=new FormData(join), code=values.get('code').toUpperCase(), button=join.querySelector('button');
     button.disabled=true;
     try {
-      const result=await rpc('join',{code,nickname:values.get('nickname')});
+      let deviceKey=localStorage.getItem('tkda-live-device');
+      if(!deviceKey) {
+        deviceKey=crypto.randomUUID();
+        localStorage.setItem('tkda-live-device',deviceKey);
+      }
+      const pendingKey='tkda-live-exit:'+code;
+      const pendingToken=sessionStorage.getItem(pendingKey);
+      if(pendingToken) {
+        await rpc('invalidate',{code,token:pendingToken});
+        sessionStorage.removeItem(pendingKey);
+      }
+      const resumeToken=sessionStorage.getItem('tkda-live-participant:'+code);
+      if(resumeToken) {
+        await rpc('state',{code,token:resumeToken});
+        connect(code,resumeToken,false);
+        return;
+      }
+      const result=await rpc('join',{code,nickname:values.get('nickname'),device_key:deviceKey});
+      sessionStorage.setItem('tkda-live-participant:'+code,result.token);
       connect(code,result.token,false);
     } catch(error) { status.textContent=error.message; }
     finally { button.disabled=false; }
@@ -192,18 +211,19 @@ function liveQuiz() {
         return;
       }
       report.opener=null;
-      const results=reports.map(({nickname,questions})=>{
+      const results=reports.map(({nickname,questions,invalidated})=>{
         const score=questions.filter(question=>question.correct===true).length;
-        return {nickname,questions,score,percent:Math.round(100*score/questions.length)};
+        return {nickname,questions,invalidated,score,percent:Math.round(100*score/questions.length)};
       });
       const title=group?'Relatório geral da turma':'Relatório individual do simulado';
       const total=results[0]?.questions.length||0;
-      const average=Math.round(100*results.reduce((sum,result)=>sum+result.score,0)/(results.length*total)||0);
+      const valid=results.filter(result=>!result.invalidated);
+      const average=Math.round(100*valid.reduce((sum,result)=>sum+result.score,0)/(valid.length*total)||0);
       const summary=group?`<section class="overview"><h2>Resumo da turma</h2>
         <p><strong>${results.length}</strong> participantes <span>·</span> <strong>${average}%</strong> de aproveitamento médio</p>
         <table><thead><tr><th>Participante</th><th>Acertos</th><th>Aproveitamento</th></tr></thead>
-        <tbody>${results.map(result=>'<tr><th scope="row">'+esc(result.nickname)+'</th><td>'+result.score+' / '+total+'</td><td>'+result.percent+'%</td></tr>').join('')}</tbody></table></section>`:'';
-      const detail=results.map(result=>`<section class="participant">
+        <tbody>${results.map(result=>'<tr><th scope="row">'+esc(result.nickname)+'</th>'+(result.invalidated?'<td colspan="2">Tentativa cancelada</td>':'<td>'+result.score+' / '+total+'</td><td>'+result.percent+'%</td>')+'</tr>').join('')}</tbody></table></section>`:'';
+      const detail=valid.map(result=>`<section class="participant">
         <header><h2>${esc(result.nickname)}</h2><p>${result.score} de ${result.questions.length} acertos · ${result.percent}%</p></header>
         ${individualResultRows(result.questions)}
       </section>`).join('');
@@ -237,7 +257,69 @@ function liveQuiz() {
       report.print();
     }
     let busy=false,last='', audioStep='';
+    let activeAttempt=false,exitDetected=false,sendingExit=false;
+    const pendingKey='tkda-live-exit:'+code;
+    async function sendExit() {
+      if(sendingExit||!exitDetected) return;
+      sendingExit=true;
+      try {
+        await rpc('invalidate',{code,token},true);
+        try { sessionStorage.removeItem(pendingKey); } catch {}
+        exitDetected=false;
+        if(!root.isConnected) stopWatching();
+      } catch { /* Retry on the next poll or when connectivity returns. */ }
+      finally { sendingExit=false; }
+    }
+    function leaveAttempt() {
+      if(!activeAttempt||exitDetected) return;
+      exitDetected=true;
+      activeAttempt=false;
+      last='';
+      try { sessionStorage.setItem(pendingKey,token); } catch {}
+      view.innerHTML='<h3>Tentativa em pausa</h3><p>Aguarde a decisão do instrutor.</p>';
+      sendExit();
+    }
+    function visibilityChanged() {
+      if(document.hidden) leaveAttempt();
+      else sendExit();
+    }
+    const observer=new MutationObserver(()=>{
+      if(!root.isConnected) {
+        leaveAttempt();
+        if(!exitDetected) stopWatching();
+      }
+    });
+    function stopWatching() {
+      activeAttempt=false;
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',visibilityChanged);
+      window.removeEventListener('pagehide',leaveAttempt);
+      window.removeEventListener('online',sendExit);
+    }
+    if(!host) {
+      observer.observe(app,{childList:true});
+      document.addEventListener('visibilitychange',visibilityChanged);
+      window.addEventListener('pagehide',leaveAttempt);
+      window.addEventListener('online',sendExit);
+    }
     function draw(state) {
+      if(exitDetected) return;
+      if(!host) {
+        activeAttempt=['question','reveal'].includes(state.phase)&&!(state.self_paced&&state.step>=state.total);
+        if(state.invalidated) {
+          view.innerHTML='<h3>Tentativa cancelada</h3><p>A saída da tela foi registrada durante a prova.</p>';
+          stopWatching();
+          return;
+        }
+        if(state.review_pending) {
+          activeAttempt=false;
+          if(last!=='paused') view.innerHTML='<h3>Tentativa em pausa</h3><p>Aguarde a decisão do instrutor.</p>';
+          last='paused';
+          return;
+        }
+        if(state.phase==='finished') stopWatching();
+        if(activeAttempt&&document.hidden) { leaveAttempt(); return; }
+      }
       const fingerprint=JSON.stringify(state);
       if(fingerprint===last) return;
       last=fingerprint;
@@ -261,11 +343,11 @@ function liveQuiz() {
         ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
           ${state.phase==='lobby'?'<p>Participantes na sala</p>':state.self_paced?'':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
           ${state.roster.length?'<ul class="live-roster-list">'+state.roster.map(row=>{
-            const label=state.phase==='lobby'?'Na sala':state.self_paced?row.progress+' de '+state.total+' respondidas':row.submitted?'Já respondeu':'Aguardando resposta';
+            const label=row.invalidated?'Tentativa cancelada':row.review_pending?'Aguardando decisão':state.phase==='lobby'?'Na sala':state.self_paced?row.progress+' de '+state.total+' respondidas':row.submitted?'Já respondeu':'Aguardando resposta';
             const answer=row.choice==null?null:question?.choices?.[row.choice];
             return '<li><strong class="live-name">'+esc(row.nickname)+'</strong> · '+label+
               (answer!=null?'<div>Alternativa '+String.fromCharCode(65+row.choice)+' — '+esc(answer)+'</div>':'')+
-              (row.written&&state.phase==='reveal'?'<div>'+esc(row.written)+'</div>':'')+'</li>';
+              (row.written&&state.phase==='reveal'?'<div>'+esc(row.written)+'</div>':'')+review+'</li>';
           }).join('')+'</ul>':'<p>Aguardando participantes.</p>'}
         </section>`:''}
         ${state.responses?.length?'<h3>Avaliar respostas</h3>'+state.responses.map((row,i)=>'<section class="tile"><strong class="live-name">'+esc(row.nickname)+'</strong>'+(state.self_paced?'<p>Questão '+(row.step+1)+' · '+esc(row.title)+'</p><p>Resposta esperada · '+esc(row.expected||'')+'</p>':'')+'<p>'+esc(row.written)+'</p><p>'+(row.graded===null?'Aguardando avaliação':row.graded?'Correta':'Incorreta')+'</p><div class="actions"><button data-grade="'+i+'" data-correct="true">Marcar correta</button><button data-grade="'+i+'" data-correct="false">Marcar incorreta</button></div></section>').join(''):''}
@@ -294,6 +376,13 @@ function liveQuiz() {
       for(const button of view.querySelectorAll('[data-grade]')) {
         button.onclick=()=>refresh('grade',{step:state.responses[+button.dataset.grade].step??state.step,player:state.responses[+button.dataset.grade].player,correct:button.dataset.correct==='true'});
       }
+      for(const button of view.querySelectorAll('[data-review-attempt]')) {
+        button.onclick=()=>{
+          const accept=button.dataset.accept==='true';
+          if(!accept&&!confirm('Recusar a retomada e encerrar esta tentativa?')) return;
+          refresh('review_exit',{review_id:button.dataset.reviewAttempt,accept});
+        };
+      }
       const report=view.querySelector('[data-export-report]');
       if(report) report.onclick=()=>exportReport([state.report]);
       const groupReport=view.querySelector('[data-host-report]');
@@ -305,7 +394,7 @@ function liveQuiz() {
       };
     }
     async function refresh(op='state',extra={}) {
-      if(busy||!root.isConnected) return;
+      if(busy||exitDetected||!root.isConnected) return;
       busy=true;
       try {
         draw(await rpc(op,{code,...(host?{host_token:token}:{token}),...extra}));
@@ -315,7 +404,8 @@ function liveQuiz() {
     }
     async function poll() {
       if(!root.isConnected) return;
-      await refresh();
+      if(exitDetected) await sendExit();
+      else await refresh();
       setTimeout(poll,2000);
     }
     poll();
