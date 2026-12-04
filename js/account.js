@@ -5,7 +5,7 @@ const sessionKey='tkda-cloud-session-v2';
 try{localStorage.removeItem('tkda-cloud-session')}catch{}
 let session=null, refreshTask=null, syncTask=null;
 try { session=JSON.parse(localStorage.getItem(sessionKey)||'null'); } catch {}
-const persist=s=>{if(session?.user?.id!==s?.user?.id)document.querySelector('.admin-menu')?.remove();session=s; if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey); updateNav();};
+const persist=s=>{const changed=session?.user?.id!==s?.user?.id;if(changed)document.querySelector('.admin-menu')?.remove();session=s; if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey); updateNav();if(changed)window.dispatchEvent(new Event('tkd-account-change'));};
 const userId=()=>session?.user?.id||null;
 const storeKey=k=>'tkda-'+(userId()?userId()+'-':'')+k;
 const local=(k,d)=>{try{return JSON.parse(localStorage.getItem(storeKey(k)))??d}catch{return d}};

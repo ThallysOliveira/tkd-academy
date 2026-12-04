@@ -103,23 +103,39 @@ function studentSupport(){
 }
 function supportInbox(){
   const page=opsPage('Atendimentos',()=>staffPanel()),box=page.querySelector('.content');
-  box.innerHTML='<div class="stack"></div><div class="line"><button data-refresh>Atualizar</button><button data-more hidden>Mais conversas</button></div>';
+  box.innerHTML='<label>Atendimentos<select data-folder><option value="open">Em andamento</option><option value="closed">Encerrados</option></select></label><div class="stack"></div><div class="line"><button data-refresh>Atualizar</button><button data-more hidden>Mais conversas</button></div>';
   const list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
   let offset=0,busy=false;
   async function load(reset){
     if(busy)return;busy=true;
-    try{const rows=await opsRpc('support_inbox',{page_offset:reset?0:offset});
+    const folder=box.querySelector('[data-folder]');folder.disabled=true;
+    const closed=folder.value==='closed';
+    try{const rows=await opsRpc('support_folder',{closed,page_offset:reset?0:offset});
       if(reset){list.replaceChildren();offset=0}
-      for(const row of rows){const b=document.createElement('button');b.className='tile thread';b.innerHTML='<strong>'+esc(row.label)+'</strong><small>'+(row.from_staff?'Respondido':'Aguardando resposta')+' · '+opsDate(row.created_at)+'</small><span>'+esc(row.body.slice(0,100))+'</span>';b.onclick=()=>supportChat(row.owner_id,true,row.label);list.append(b)}
+      for(const row of rows){const b=document.createElement('button');b.className='tile thread';b.innerHTML='<strong>'+esc(row.label)+'</strong><small>'+(closed?'Encerrado':row.from_staff?'Respondido':'Aguardando resposta')+' · '+opsDate(row.created_at)+'</small><span>'+esc(row.body.slice(0,100))+'</span>';b.onclick=()=>supportChat(row.owner_id,true,row.label);list.append(b)}
       offset+=rows.length;more.hidden=rows.length<50;opsStatus(page,offset?'':'Nenhuma conversa por enquanto.');
-    }catch(e){opsStatus(page,e.message)}finally{busy=false}
+    }catch(e){opsStatus(page,e.message)}finally{busy=false;folder.disabled=false}
   }
+  box.querySelector('[data-folder]').onchange=()=>{list.replaceChildren();more.hidden=true;offset=0;load(true)};
   box.querySelector('[data-refresh]').onclick=()=>load(true);more.onclick=()=>load(false);load(true);
 }
 function supportChat(owner,staff,title){
   const uid=opsCloud.userId(),page=opsPage(title,staff?supportInbox:dashboard),box=page.querySelector('.content');
-  box.innerHTML='<button data-older hidden>Mensagens anteriores</button><div class="conversation" aria-label="Mensagens"></div><form><label>Sua mensagem<textarea required maxlength="2000"></textarea></label><button class="primary">Enviar</button></form>';
+  box.innerHTML='<p data-state></p><button data-state-action hidden></button><button data-older hidden>Mensagens anteriores</button><div class="conversation" aria-label="Mensagens"></div><form><label>Sua mensagem<textarea required maxlength="2000"></textarea></label><button class="primary">Enviar</button></form>';
   const log=box.querySelector('.conversation'),older=box.querySelector('[data-older]'),form=box.querySelector('form');
+  const state=box.querySelector('[data-state]'),action=box.querySelector('[data-state-action]');
+  let closed=false,stateVersion=0;
+  function showState(value){
+    closed=value;state.textContent=closed?'Atendimento encerrado':'';
+    action.hidden=!last;action.textContent=closed?'Reabrir conversa':'Encerrar conversa';
+    form.hidden=closed;form.style.display=closed?'none':'';
+  }
+  action.onclick=async()=>{
+    if(uid!==opsCloud.userId()||(!closed&&!confirm('Encerrar este atendimento? O histórico ficará disponível.')))return;
+    action.disabled=true;++stateVersion;
+    try{const next=!closed;await opsRpc('set_support_closed',{target:owner,closed:next});++stateVersion;showState(next);opsStatus(page,'')}
+    catch(e){opsStatus(page,e.message)}finally{action.disabled=false}
+  };
   const path='support_messages?owner_id=eq.'+encodeURIComponent(owner);
   let first=0,last=0,lastReply=0,busy=false;
   async function update(history=false){
@@ -127,7 +143,8 @@ function supportChat(owner,staff,title){
     try{
       const initial=!last;
       const filter=history?'&id=lt.'+first:last?'&id=gt.'+last:'';
-      const rows=await opsCloud.rest(path+filter+'&select=id,body,from_staff,created_at&limit=50&order=id.'+(history||initial?'desc':'asc'));
+      const version=stateVersion;
+      const [rows,closures]=await Promise.all([opsCloud.rest(path+filter+'&select=id,body,from_staff,created_at&limit=50&order=id.'+(history||initial?'desc':'asc')),opsCloud.rest('support_closures?select=closed_at&owner_id=eq.'+encodeURIComponent(owner))]);
       if(!page.isConnected||uid!==opsCloud.userId())return;
       if(history||initial){rows.reverse();older.hidden=rows.length<50}
       const fragment=document.createDocumentFragment(),atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<35;
@@ -136,6 +153,7 @@ function supportChat(owner,staff,title){
         first=first?Math.min(first,m.id):m.id;last=Math.max(last,m.id);
         if(m.from_staff)lastReply=Math.max(lastReply,m.id);
       }
+      if(version===stateVersion&&!action.disabled)showState(closures.length>0);
       const readKey=opsCloud.storeKey('support-read');
       if(!staff && !document.hidden && lastReply>Number(localStorage.getItem(readKey)||0)){
         localStorage.setItem(readKey,String(lastReply));noticeBadge();
@@ -145,7 +163,7 @@ function supportChat(owner,staff,title){
     }catch(e){opsStatus(page,e.message)}finally{busy=false}
   }
   older.onclick=()=>update(true);
-  form.onsubmit=async e=>{e.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim(),btn=form.querySelector('button');if(!body||btn.disabled||uid!==opsCloud.userId())return;btn.disabled=true;
+  form.onsubmit=async e=>{e.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim(),btn=form.querySelector('button');if(closed||!body||btn.disabled||uid!==opsCloud.userId())return;btn.disabled=true;
     try{await opsCloud.rest('support_messages',{method:'POST',body:JSON.stringify({owner_id:owner,from_staff:staff,body})});input.value='';await update()}catch(e){opsStatus(page,e.message)}finally{btn.disabled=false}
   };
   update();const timer=setInterval(()=>{if(!page.isConnected||uid!==opsCloud.userId()){clearInterval(timer);return}if(!document.hidden)update()},5000);
@@ -281,39 +299,103 @@ function noticeCenter(manage=false){
   else {configurePush(box);noticeBadge()}
   more.onclick=()=>load();load(true);
 }
+function pushAvailable(){
+  return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+}
+const pushSettingsHint='Nas configurações deste site ou do app no aparelho, abra Notificações e selecione Permitir.';
+async function savedPush(device){
+  if(!device)return false;
+  const rows=await opsCloud.rest('study_push_devices?select=id&endpoint=eq.'+encodeURIComponent(device.endpoint)+'&limit=1');
+  return rows.length>0;
+}
+let enablingPush=null;
+async function subscribeStudentDevice(){
+  const owner=opsCloud.userId();
+  if(!owner)throw Error('Entre na sua conta para receber as notificações.');
+  if(enablingPush)return enablingPush;
+  enablingPush=(async()=>{
+    const reg=await navigator.serviceWorker.ready;
+    const existing=await reg.pushManager.getSubscription();
+    if(await savedPush(existing))return existing;
+    const response=await fetch('https://nnxiwaahixxrqidfkwpx.supabase.co/functions/v1/study-push');
+    if(!response.ok)throw Error('Não foi possível ativar as notificações agora.');
+    const {publicKey}=await response.json();
+    const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    if(owner!==opsCloud.userId())throw Error('A conta mudou. Tente novamente.');
+    if(existing)await existing.unsubscribe();
+    const fresh=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    try{
+      if(owner!==opsCloud.userId())throw Error('A conta mudou. Tente novamente.');
+      await opsCloud.rest('study_push_devices',{method:'POST',body:JSON.stringify({endpoint:fresh.endpoint,keys:fresh.toJSON().keys})});
+    }catch(e){await fresh.unsubscribe();throw e}
+    return fresh;
+  })();
+  try{return await enablingPush}finally{enablingPush=null}
+}
+async function allowPush(){
+  if(Notification.permission==='granted')return;
+  if(Notification.permission==='denied')throw Error(pushSettingsHint);
+  const result=await Notification.requestPermission();
+  if(result!=='granted')throw Error(result==='denied'?pushSettingsHint:'Você pode ativar depois pelo sino.');
+}
 async function configurePush(box){
   const btn=box.querySelector('[data-push]'),status=box.querySelector('[data-push-status]');
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){status.textContent='Os avisos estão disponíveis aqui. Neste navegador, as notificações do aparelho estão indisponíveis.';return}
+  if(!pushAvailable()){status.textContent='Os avisos estão disponíveis aqui. Neste navegador, as notificações do aparelho estão indisponíveis.';return}
   if(!opsCloud.userId()){status.textContent='Entre na sua conta para ativar as notificações neste aparelho.';return}
   try{
     const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    async function isRegistered(device){
-      const rows=await opsCloud.rest('study_push_devices?select=id&endpoint=eq.'+encodeURIComponent(device.endpoint)+'&limit=1');
-      return rows.length>0;
-    }
-    let registered=sub?await isRegistered(sub):false;
+    let sub=await reg.pushManager.getSubscription(),registered=await savedPush(sub);
     const label=()=>{btn.textContent=registered?'Desativar notificações neste aparelho':'Ativar notificações neste aparelho';btn.hidden=false};
     label();
     btn.onclick=async()=>{
       btn.disabled=true;
       try{
-        if(registered&&sub){const endpoint=sub.endpoint;await sub.unsubscribe();sub=null;registered=false;await opsCloud.rest('study_push_devices?endpoint=eq.'+encodeURIComponent(endpoint),{method:'DELETE'});status.textContent='Notificações desativadas.'}
-        else{
-          if(await Notification.requestPermission()!=='granted')throw Error('Para receber notificações, permita o envio nas configurações deste app ou navegador.');
-          const response=await fetch('https://nnxiwaahixxrqidfkwpx.supabase.co/functions/v1/study-push');
-          if(!response.ok)throw Error('Não foi possível ativar as notificações agora.');
-          const {publicKey}=await response.json();
-          const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-          if(sub){await sub.unsubscribe();sub=null}
-          const fresh=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-          try{await opsCloud.rest('study_push_devices',{method:'POST',body:JSON.stringify({endpoint:fresh.endpoint,keys:fresh.toJSON().keys})})}catch(e){await fresh.unsubscribe();throw e}
-          sub=fresh;registered=true;status.textContent='Notificações ativadas neste aparelho.';
+        if(registered&&sub){
+          const endpoint=sub.endpoint;await sub.unsubscribe();sub=null;registered=false;
+          await opsCloud.rest('study_push_devices?endpoint=eq.'+encodeURIComponent(endpoint),{method:'DELETE'});
+          localStorage.removeItem('tkd-push-pending');status.textContent='Notificações desativadas.';
+        }else{
+          await allowPush();sub=await subscribeStudentDevice();registered=true;
+          localStorage.removeItem('tkd-push-pending');document.getElementById('push-welcome')?.remove();
+          status.textContent='Notificações ativadas neste aparelho.';
         }
       }catch(e){status.textContent=e.message}finally{btn.disabled=false;label()}
     };
   }catch(e){status.textContent=e.message}
 }
+async function welcomePush(){
+  if(adminEntry||!pushAvailable())return;
+  const pending=localStorage.getItem('tkd-push-pending');
+  const permission=Notification.permission;
+  if(permission==='granted'&&pending&&opsCloud.userId()){
+    try{await subscribeStudentDevice();localStorage.removeItem('tkd-push-pending');document.getElementById('push-welcome')?.remove();return}catch{}
+  }
+  if(permission==='granted'&&!pending){document.getElementById('push-welcome')?.remove();return}
+  if(sessionStorage.getItem('tkd-push-later')||document.getElementById('push-welcome'))return;
+  const panel=document.createElement('section');panel.id='push-welcome';panel.className='tile push-welcome';
+  panel.setAttribute('aria-label','Notificações do aparelho');
+  panel.innerHTML='<strong>Receber notificações?</strong><p></p><div><button class="primary" data-enable>Ativar</button> <button data-later>Agora não</button></div>';
+  document.getElementById('admin-workspace').before(panel);
+  const hint=panel.querySelector('p'),enable=panel.querySelector('[data-enable]');
+  function render(){
+    hint.textContent=Notification.permission==='denied'?pushSettingsHint:pending&&!opsCloud.userId()?'Entre para receber avisos e respostas do suporte.':'Receba avisos e respostas do suporte neste aparelho.';
+    enable.hidden=Notification.permission==='denied';
+    enable.textContent=Notification.permission==='granted'&&!opsCloud.userId()?'Entrar na conta':'Ativar';
+  }
+  render();
+  panel.querySelector('[data-later]').onclick=()=>{sessionStorage.setItem('tkd-push-later','1');panel.remove()};
+  enable.onclick=async()=>{
+    enable.disabled=true;
+    try{
+      await allowPush();localStorage.setItem('tkd-push-pending','1');
+      if(!opsCloud.userId()){panel.remove();opsCloud.render();return}
+      await subscribeStudentDevice();localStorage.removeItem('tkd-push-pending');panel.remove();
+    }catch(e){hint.textContent=e.message;enable.hidden=Notification.permission==='denied'}finally{enable.disabled=false}
+  };
+}
+window.addEventListener('load',welcomePush,{once:true});
+window.addEventListener('tkd-account-change',welcomePush);
+
 noticeBadge();
 setInterval(()=>{if(!document.hidden)noticeBadge()},20000);
 window.addEventListener('focus',noticeBadge);
