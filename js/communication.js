@@ -283,9 +283,9 @@ function noticeCenter(manage=false){
           const {button,show}=attachNoticePhoto(card,row);
           thumbnails.set(button,show);observer?.observe(button);
         }
-        if(manage||row.kind==='Feedback'||row.kind==='Publicação'){
-          const b=document.createElement('button');b.textContent=manage?'Retirar aviso':row.kind==='Feedback'?'Enviar feedback':'Ver publicações';
-          b.onclick=async()=>{if(!manage){if(row.kind==='Feedback')reportStudyIssue();else studyPosts();return}
+        if(manage||['Feedback','Publicação','Melhoria'].includes(row.kind)){
+          const b=document.createElement('button');b.textContent=manage?'Retirar aviso':row.kind==='Feedback'?'Enviar feedback':row.kind==='Melhoria'?'Ver novidades':'Ver publicações';
+          b.onclick=async()=>{if(!manage){if(row.kind==='Feedback')reportStudyIssue();else if(row.kind==='Melhoria')aboutAcademy('news');else studyPosts();return}
             if(!confirm('Retirar este aviso da central?'))return;b.disabled=true;try{await opsCloud.rest('app_notices?id=eq.'+row.id,{method:'DELETE',headers:{Prefer:'return=representation'}}).then(rows=>{if(!rows.length)throw Error('Não foi possível retirar o aviso.')});await load(true)}catch(e){opsStatus(page,e.message);b.disabled=false}};
           card.append(b);
         }
