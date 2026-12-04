@@ -1,0 +1,196 @@
+const opsCloud=window.tkdCloud;
+const opsRoles={student:'Aluno',instructor:'Instrutor',admin:'Administrador'};
+const opsDate=value=>new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+function opsRpc(name,args){return opsCloud.rest('rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
+function opsPage(title,back){
+  const page=document.createElement('section');
+  page.className='ops';
+  page.innerHTML='<button type="button" data-back>Voltar</button><h2></h2><div class="content"></div><p role="status"></p>';
+  page.querySelector('h2').textContent=title;
+  page.querySelector('[data-back]').onclick=back;
+  app.replaceChildren(page);
+  return page;
+}
+function opsStatus(page,text){page.querySelector('[role=status]').textContent=text}
+function adminHome(page){
+  page.className='ops';
+  page.innerHTML='<section class="admin-hero"><h2>Administração</h2><p>Centro de Estudos · TKD Academy</p><div class="admin-hero-actions"><button class="primary" onclick="adminContent()">Criar pergunta</button><button onclick="noticeCenter(true)">Criar aviso</button></div></section>';
+  const groups=[
+    ['Atendimento e contas',[
+      ['Chat de suporte','Leia conversas e responda aos alunos.',supportInbox],
+      ['Contas e permissões','Busque uma conta, confira a graduação e gerencie o acesso.',registeredStudyAccounts],
+      ['Cadastro de alunos','Adicione alunos à lista e atualize graduações.',()=>staffPanel(true)],
+      ['Online agora','Veja os acessos ativos.',showOnlineNow]]],
+    ['Comunicação e conteúdo',[
+      ['Central de avisos','Publique novidades ou peça feedback.',()=>noticeCenter(true)],
+      ['Publicações','Edite os conteúdos do mural.',()=>studyPosts(true)],
+      ['Banco de questões','Gerencie perguntas, glossário e materiais.',adminContent],
+      ['Sugestões e correções','Consulte o feedback recebido.',adminFeedback],
+      ['Acervo de movimentos','Organize as técnicas da biblioteca.',adminMotions],
+      ['Backup de conteúdo','Exporte uma cópia do acervo.',adminBackup]]]
+  ];
+  for(const [title,items] of groups){
+    const h=document.createElement('h3');h.textContent=title;
+    const grid=document.createElement('div');grid.className='ops-group';
+    for(const [name,description,action] of items){
+      const b=document.createElement('button');b.className='tile';b.innerHTML='<strong>'+name+'</strong><small>'+description+'</small>';b.onclick=()=>action();grid.append(b);
+    }
+    page.append(h,grid);
+  }
+}
+function registeredStudyAccounts(){
+  const page=opsPage('Contas e permissões',()=>staffPanel());
+  const box=page.querySelector('.content');
+  box.innerHTML='<form><label>Nome ou e-mail<input type="search" maxlength="254"></label><button>Buscar contas</button></form><div class="stack"></div><button data-more hidden>Carregar mais</button>';
+  const list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
+  let offset=0,search='',revision=0;
+  async function load(reset){
+    if(reset){offset=0;search=box.querySelector('input').value.trim();list.replaceChildren()}
+    const ticket=++revision;
+    more.disabled=true;opsStatus(page,'Buscando…');
+    try{
+      const rows=await opsRpc('accounts_manage_list',{page_offset:offset,search_text:search});
+      if(ticket!==revision||!page.isConnected)return;
+      for(const row of rows){
+        const card=document.createElement('article');card.className='tile';
+        card.innerHTML='<h3>'+esc(row.display_name)+'</h3><p>'+esc(row.email||'')+'</p><small>'+esc(rankLabel(row))+' · '+opsRoles[row.role]+' · '+(row.confirmed?'Confirmada':'Aguardando confirmação')+'</small>';
+        if(row.account_id!==opsCloud.userId()){
+          const form=document.createElement('form');
+          form.innerHTML='<label>Permissão<select>'+Object.entries(opsRoles).map(([key,v])=>'<option value="'+key+'" '+(key===row.role?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="line"><button>Salvar permissão</button><button class="danger" type="button">Excluir conta</button></div>';
+          const change=async(action,confirmation)=>{
+            for(const b of form.elements)b.disabled=true;
+            try{await opsRpc('manage_account',{target:row.account_id,action,expected_role:row.role,confirmation});await load(true);opsStatus(page,action==='delete'?'Conta excluída.':'Permissão atualizada.')}
+            catch(e){opsStatus(page,e.message)}finally{for(const b of form.elements)b.disabled=false}
+          };
+          form.onsubmit=e=>{e.preventDefault();const role=form.querySelector('select').value;if(role!==row.role&&confirm('Dar a '+row.email+' a permissão de '+opsRoles[role]+'?'))change(role,'')};
+          form.querySelector('.danger').onclick=()=>{const email=prompt('Excluir definitivamente esta conta, seu histórico, publicações e salas vinculadas? Digite o e-mail '+row.email+' para confirmar.');if(email!==null)change('delete',email)};
+          card.append(form);
+        }else card.insertAdjacentHTML('beforeend','<p>Sua conta administrativa</p>');
+        list.append(card);
+      }
+      offset+=rows.length;more.hidden=rows.length<50;opsStatus(page,offset?offset+' conta(s) exibida(s).':'Nenhuma conta encontrada.');
+    }catch(e){if(ticket===revision)opsStatus(page,e.message)}finally{if(ticket===revision)more.disabled=false}
+  }
+  box.querySelector('form').onsubmit=e=>{e.preventDefault();load(true)};more.onclick=()=>load(false);load(true);
+}
+function studentSupport(){
+  if(!opsCloud.userId()){const page=opsPage('Chat de suporte',dashboard);page.querySelector('.content').innerHTML='<p>Entre na sua conta para conversar em particular com a equipe e acompanhar as respostas.</p><button onclick="tkdCloud.render()">Entrar na minha conta</button>';return}
+  supportChat(opsCloud.userId(),false,'Chat de suporte');
+}
+function supportInbox(){
+  const page=opsPage('Atendimentos',()=>staffPanel()),box=page.querySelector('.content');
+  box.innerHTML='<div class="stack"></div><div class="line"><button data-refresh>Atualizar</button><button data-more hidden>Mais conversas</button></div>';
+  const list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
+  let offset=0,busy=false;
+  async function load(reset){
+    if(busy)return;busy=true;
+    try{const rows=await opsRpc('support_inbox',{page_offset:reset?0:offset});
+      if(reset){list.replaceChildren();offset=0}
+      for(const row of rows){const b=document.createElement('button');b.className='tile thread';b.innerHTML='<strong>'+esc(row.label)+'</strong><small>'+(row.from_staff?'Respondido':'Aguardando resposta')+' · '+opsDate(row.created_at)+'</small><span>'+esc(row.body.slice(0,100))+'</span>';b.onclick=()=>supportChat(row.owner_id,true,row.label);list.append(b)}
+      offset+=rows.length;more.hidden=rows.length<50;opsStatus(page,offset?'':'Nenhuma conversa por enquanto.');
+    }catch(e){opsStatus(page,e.message)}finally{busy=false}
+  }
+  box.querySelector('[data-refresh]').onclick=()=>load(true);more.onclick=()=>load(false);load(true);
+}
+function supportChat(owner,staff,title){
+  const uid=opsCloud.userId(),page=opsPage(title,staff?supportInbox:dashboard),box=page.querySelector('.content');
+  box.innerHTML='<button data-older hidden>Mensagens anteriores</button><div class="conversation" aria-label="Mensagens"></div><form><label>Sua mensagem<textarea required maxlength="2000"></textarea></label><button class="primary">Enviar</button></form>';
+  const log=box.querySelector('.conversation'),older=box.querySelector('[data-older]'),form=box.querySelector('form');
+  const path='support_messages?owner_id=eq.'+encodeURIComponent(owner);
+  let first=0,last=0,busy=false;
+  async function update(history=false){
+    if(busy||uid!==opsCloud.userId())return;busy=true;
+    try{
+      const initial=!last;
+      const filter=history?'&id=lt.'+first:last?'&id=gt.'+last:'';
+      const rows=await opsCloud.rest(path+filter+'&select=id,body,from_staff,created_at&limit=50&order=id.'+(history||initial?'desc':'asc'));
+      if(!page.isConnected||uid!==opsCloud.userId())return;
+      if(history||initial){rows.reverse();older.hidden=rows.length<50}
+      const fragment=document.createDocumentFragment(),atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<35;
+      for(const m of rows){
+        const b=document.createElement('div');b.className='bubble'+(m.from_staff===staff?' mine':'');b.innerHTML='<strong>'+(m.from_staff?'Equipe de suporte':'Aluno')+'</strong><p>'+esc(m.body)+'</p><time>'+opsDate(m.created_at)+'</time>';fragment.append(b);
+        first=first?Math.min(first,m.id):m.id;last=Math.max(last,m.id);
+      }
+      if(history){const h=log.scrollHeight;log.prepend(fragment);log.scrollTop+=log.scrollHeight-h}else{log.append(fragment);if(atEnd||initial)log.scrollTop=log.scrollHeight}
+      opsStatus(page,last?'':'Envie a primeira mensagem para iniciar a conversa.');
+    }catch(e){opsStatus(page,e.message)}finally{busy=false}
+  }
+  older.onclick=()=>update(true);
+  form.onsubmit=async e=>{e.preventDefault();const input=form.querySelector('textarea'),body=input.value.trim(),btn=form.querySelector('button');if(!body||btn.disabled||uid!==opsCloud.userId())return;btn.disabled=true;
+    try{await opsCloud.rest('support_messages',{method:'POST',body:JSON.stringify({owner_id:owner,from_staff:staff,body})});input.value='';await update()}catch(e){opsStatus(page,e.message)}finally{btn.disabled=false}
+  };
+  update();const timer=setInterval(()=>{if(!page.isConnected||uid!==opsCloud.userId()){clearInterval(timer);return}if(!document.hidden)update()},5000);
+}
+const noticeBell=document.getElementById('notice-bell');
+function noticeReadKey(){return opsCloud.storeKey('last-notice')}
+async function noticeBadge(){
+  try{const key=noticeReadKey(),[row]=await opsCloud.publicRest('app_notices?select=id&order=id.desc&limit=1');
+    if(key!==noticeReadKey())return;
+    const unread=!!row&&row.id>Number(localStorage.getItem(key)||0);
+    noticeBell.querySelector('span').hidden=!unread;
+    noticeBell.setAttribute('aria-label',unread?'Avisos · há novidades':'Avisos');
+  }catch{}
+}
+function noticeCenter(manage=false){
+  const page=opsPage(manage?'Gerenciar avisos':'Central de avisos',()=>adminEntry?staffPanel():dashboard()),box=page.querySelector('.content');
+  box.innerHTML=(manage?'<form class="tile"><label>Tipo<select name="kind"><option>Aviso</option><option>Melhoria</option><option>Feedback</option></select></label><label>Título<input name="title" required maxlength="160"></label><label>Mensagem<textarea name="body" required maxlength="2000"></textarea></label><button class="primary">Publicar aviso</button></form>':'<div class="line"><button data-push hidden></button><button onclick="studentSupport()">Conversar com o suporte</button></div><p data-push-status role="note"></p>')+'<div class="stack"></div><button data-more hidden>Avisos anteriores</button>';
+  const form=box.querySelector('form'),list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
+  let before=null;
+  async function load(reset=false){
+    more.disabled=true;
+    try{
+      const rows=await opsCloud.publicRest('app_notices?select=id,title,kind,body,created_at&order=id.desc&limit=30'+(!reset&&before?'&id=lt.'+before:''));
+      if(!page.isConnected)return;
+      if(reset){list.replaceChildren();before=null}
+      if(!before&&rows.length){const key=noticeReadKey();localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key)||0),rows[0].id)));noticeBadge()}
+      for(const row of rows){
+        const card=document.createElement('article');card.className='tile notice';
+        card.innerHTML='<small>'+esc(row.kind)+' · '+opsDate(row.created_at)+'</small><h3>'+esc(row.title)+'</h3><p>'+esc(row.body)+'</p>';
+        if(manage||row.kind==='Feedback'||row.kind==='Publicação'){
+          const b=document.createElement('button');b.textContent=manage?'Retirar aviso':row.kind==='Feedback'?'Enviar feedback':'Ver publicações';
+          b.onclick=async()=>{if(!manage){if(row.kind==='Feedback')reportStudyIssue();else studyPosts();return}
+            if(!confirm('Retirar este aviso da central?'))return;b.disabled=true;try{await opsCloud.rest('app_notices?id=eq.'+row.id,{method:'DELETE',headers:{Prefer:'return=representation'}}).then(rows=>{if(!rows.length)throw Error('Não foi possível retirar o aviso.')});await load(true)}catch(e){opsStatus(page,e.message);b.disabled=false}};
+          card.append(b);
+        }
+        list.append(card);before=row.id;
+      }
+      more.hidden=rows.length<30;opsStatus(page,list.children.length?'':'Nenhum aviso publicado.');
+    }catch(e){opsStatus(page,e.message)}finally{more.disabled=false}
+  }
+  if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;
+    try{const data=Object.fromEntries(new FormData(form));await opsCloud.rest('app_notices',{method:'POST',body:JSON.stringify(data)});form.reset();await load(true);opsStatus(page,'Aviso publicado.')}catch(e){opsStatus(page,e.message)}finally{b.disabled=false}};
+  else configurePush(box);
+  more.onclick=()=>load();load(true);
+}
+async function configurePush(box){
+  const btn=box.querySelector('[data-push]'),status=box.querySelector('[data-push-status]');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){status.textContent='Os avisos estão disponíveis aqui. Neste navegador, as notificações do aparelho estão indisponíveis.';return}
+  if(!opsCloud.userId()){status.textContent='Entre na sua conta para ativar as notificações neste aparelho.';return}
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    const label=()=>{btn.textContent=sub?'Desativar notificações neste aparelho':'Ativar notificações neste aparelho';btn.hidden=false};
+    label();
+    btn.onclick=async()=>{
+      btn.disabled=true;
+      try{
+        if(sub){const endpoint=sub.endpoint;await sub.unsubscribe();sub=null;await opsCloud.rest('study_push_devices?endpoint=eq.'+encodeURIComponent(endpoint),{method:'DELETE'});status.textContent='Notificações desativadas.'}
+        else{
+          if(await Notification.requestPermission()!=='granted')throw Error('Para receber notificações, permita o envio nas configurações deste app ou navegador.');
+          const response=await fetch('https://nnxiwaahixxrqidfkwpx.supabase.co/functions/v1/study-push');
+          if(!response.ok)throw Error('Não foi possível ativar as notificações agora.');
+          const {publicKey}=await response.json();
+          const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+          const fresh=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+          try{await opsCloud.rest('study_push_devices',{method:'POST',body:JSON.stringify({endpoint:fresh.endpoint,keys:fresh.toJSON().keys})})}catch(e){await fresh.unsubscribe();throw e}
+          sub=fresh;status.textContent='Notificações ativadas neste aparelho.';
+        }
+      }catch(e){status.textContent=e.message}finally{btn.disabled=false;label()}
+    };
+  }catch(e){status.textContent=e.message}
+}
+noticeBadge();
+setInterval(()=>{if(!document.hidden)noticeBadge()},60000);
+window.addEventListener('focus',noticeBadge);
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='open-notices')noticeCenter()});
+if(new URLSearchParams(location.search).has('avisos'))window.addEventListener('load',()=>noticeCenter(),{once:true});

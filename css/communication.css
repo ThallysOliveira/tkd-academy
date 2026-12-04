@@ -1,0 +1,19 @@
+.ops {max-width:62rem;margin-inline:auto;overflow-wrap:anywhere}
+.ops h2,.ops h3,.ops p {margin-block:.45em}
+.ops-group {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.6rem 0 1.4rem}
+.ops .tile {min-width:0;margin:0}
+.ops-group button.tile,.ops .thread {display:grid;gap:.4rem;text-align:start;align-content:start;padding:1rem;width:100%;white-space:normal;height:auto}
+.ops small,.ops time {font-size:.84rem}
+.ops form,.ops .stack {display:grid;gap:.75rem;margin-block:1rem}
+.ops label {display:grid;gap:.35rem}
+.ops input,.ops textarea,.ops select {box-sizing:border-box;width:100%;min-width:0}
+.ops textarea {min-height:5rem}
+.ops button {white-space:normal;max-width:100%;min-height:2.6rem}
+.ops .line {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ops .danger {color:#ac2439}body.dark .ops .danger {color:#ffa8b3}
+.ops .conversation {max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:.65rem;padding:.5rem}
+.ops .bubble {max-width:85%;align-self:flex-start;border-inline-start:3px solid #7793ac;padding:.5rem .8rem}
+.ops .bubble.mine {align-self:flex-end;border-color:#198759}
+.ops .bubble p,.ops .notice p {white-space:pre-wrap}
+#notice-bell {position:relative;display:inline-grid;place-items:center;padding:.4rem;min-width:2.5rem}
+#notice-bell span:not([hidden]) {position:absolute;inset:.18rem .16rem auto auto;border-radius:50%;width:.55rem;height:.55rem;background:#e15448}
