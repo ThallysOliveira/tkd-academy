@@ -44,5 +44,14 @@
     "items": [
       "Ao abrir o Centro de Estudos como visitante, escolha entrar para salvar seu progresso ou pule para começar a estudar."
     ]
+  },
+  {
+    "id": "2026-12-04.6",
+    "date": "2026-12-04",
+    "title": "Interface mais uniforme em toda a plataforma",
+    "items": [
+      "Botões, formulários e tabelas seguem o mesmo padrão visual em telas como Minha conta, simulados em turma, suporte e Administração.",
+      "Os campos mantêm foco visível ao navegar pelo teclado e acompanham o tema claro ou escuro."
+    ]
   }
 ]

@@ -1,0 +1,62 @@
+/* Shared Bootstrap tokens for study screens and the admin workspace. */
+body {
+  --tkd-primary:#087454;
+  --tkd-primary-hover:#065840;
+  --tkd-danger:#a7223c;
+  --tkd-focus:#276cac;
+}
+body.dark {
+  --tkd-danger:#ffabb8;
+  --tkd-focus:#9ccfff;
+}
+#app :is(button.btn,.form-control,.form-select) {max-width:100%;min-width:0}
+#app button.btn {
+  --bs-btn-color:var(--ink);
+  --bs-btn-bg:var(--surface);
+  --bs-btn-border-color:var(--line);
+  --bs-btn-hover-color:var(--ink);
+  --bs-btn-hover-bg:var(--surface);
+  --bs-btn-hover-border-color:var(--tkd-primary);
+  --bs-btn-disabled-color:var(--ink);
+  --bs-btn-disabled-bg:var(--surface);
+  --bs-btn-disabled-border-color:var(--line);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#app button.btn.primary {
+  --bs-btn-bg:var(--tkd-primary);
+  --bs-btn-hover-bg:var(--tkd-primary-hover);
+  --bs-btn-color:#fff;
+  --bs-btn-hover-color:#fff;
+  --bs-btn-disabled-color:#fff;
+  --bs-btn-disabled-bg:var(--tkd-primary);
+}
+#app button.btn.danger {
+  --bs-btn-color:var(--tkd-danger);
+  --bs-btn-hover-color:var(--tkd-danger);
+  --bs-btn-hover-border-color:var(--tkd-danger);
+}
+#app button.btn:not(.option,.study-card,.study-step,.thread,.notice-photo,.correct,.wrong,.selected,.primary) {
+  min-height:42px;
+  border-radius:var(--bs-border-radius-lg);
+}
+#app button.btn:is(.option,.study-card,.study-step,.thread) {text-align:start}
+#app :is(.form-control,.form-select) {
+  color:var(--ink);
+  background-color:var(--surface);
+  border-color:var(--line);
+}
+#app :is(input.form-control,select.form-select) {min-height:42px}
+#app .form-select {padding-inline-end:2rem}
+#app :is(.form-control,.form-select):focus {
+  border-color:var(--tkd-focus);
+  box-shadow:none;
+  outline:2px solid var(--tkd-focus);
+  outline-offset:1px;
+}
+#app .table {
+  --bs-table-color:var(--ink);
+  --bs-table-bg:var(--surface);
+  --bs-table-border-color:var(--line);
+}
+#app .tile:not(button) {overflow-wrap:anywhere}
