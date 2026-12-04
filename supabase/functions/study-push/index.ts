@@ -17,13 +17,26 @@ Deno.serve(async req=>{
   const {data:keys,error}=await db.rpc('study_push_config',{candidate,hook_value:read?null:hook})
   if(error)return reply({},403)
   if(read)return reply({publicKey:keys.publicKey})
-  const {notice_id}=await req.json()
-  const {data:notice}=await db.from('app_notices').select('id,title,body').eq('id',notice_id).maybeSingle()
-  if(!notice)return reply({},404)
-  const payload=JSON.stringify({...notice,body:Array.from(notice.body as string).slice(0,140).join('')})
+  const {notice_id,reply_id}=await req.json()
+  let recipient:string|undefined
+  let payload:string
+  if(reply_id!==undefined){
+    const {data:message,error}=await db.from('support_messages').select('id,owner_id').eq('id',reply_id).eq('from_staff',true).maybeSingle()
+    if(error)return reply({},503)
+    if(!message)return reply({},404)
+    recipient=message.owner_id
+    payload=JSON.stringify({kind:'support',id:message.id,title:'TKD Academy · Suporte',body:'Você recebeu uma resposta da equipe.'})
+  }else{
+    const {data:notice,error}=await db.from('app_notices').select('id,title,body').eq('id',notice_id).maybeSingle()
+    if(error)return reply({},503)
+    if(!notice)return reply({},404)
+    payload=JSON.stringify({...notice,body:Array.from(notice.body as string).slice(0,140).join('')})
+  }
   let cursor=0, delivered=0, failed=0
   for(;;){
-    const {data:devices,error}=await db.from('study_push_devices').select('id,endpoint,keys').gt('id',cursor).order('id').limit(30)
+    let query=db.from('study_push_devices').select('id,endpoint,keys').gt('id',cursor).order('id').limit(30)
+    if(reply_id!==undefined)query=query.eq('owner_id',recipient!)
+    const {data:devices,error}=await query
     if(error)return reply({delivered,failed},503)
     if(!devices.length)break
     await Promise.all(devices.map(async device=>{

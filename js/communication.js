@@ -121,7 +121,7 @@ function supportChat(owner,staff,title){
   box.innerHTML='<button data-older hidden>Mensagens anteriores</button><div class="conversation" aria-label="Mensagens"></div><form><label>Sua mensagem<textarea required maxlength="2000"></textarea></label><button class="primary">Enviar</button></form>';
   const log=box.querySelector('.conversation'),older=box.querySelector('[data-older]'),form=box.querySelector('form');
   const path='support_messages?owner_id=eq.'+encodeURIComponent(owner);
-  let first=0,last=0,busy=false;
+  let first=0,last=0,lastReply=0,busy=false;
   async function update(history=false){
     if(busy||uid!==opsCloud.userId())return;busy=true;
     try{
@@ -134,6 +134,11 @@ function supportChat(owner,staff,title){
       for(const m of rows){
         const b=document.createElement('div');b.className='bubble'+(m.from_staff===staff?' mine':'');b.innerHTML='<strong>'+(m.from_staff?'Equipe de suporte':'Aluno')+'</strong><p>'+esc(m.body)+'</p><time>'+opsDate(m.created_at)+'</time>';fragment.append(b);
         first=first?Math.min(first,m.id):m.id;last=Math.max(last,m.id);
+        if(m.from_staff)lastReply=Math.max(lastReply,m.id);
+      }
+      const readKey=opsCloud.storeKey('support-read');
+      if(!staff && !document.hidden && lastReply>Number(localStorage.getItem(readKey)||0)){
+        localStorage.setItem(readKey,String(lastReply));noticeBadge();
       }
       if(history){const h=log.scrollHeight;log.prepend(fragment);log.scrollTop+=log.scrollHeight-h}else{log.append(fragment);if(atEnd||initial)log.scrollTop=log.scrollHeight}
       opsStatus(page,last?'':'Envie a primeira mensagem para iniciar a conversa.');
@@ -147,17 +152,27 @@ function supportChat(owner,staff,title){
 }
 const noticeBell=document.getElementById('notice-bell');
 function noticeReadKey(){return opsCloud.storeKey('last-notice')}
+let badgeRequest=0;
 async function noticeBadge(){
-  try{const key=noticeReadKey(),[row]=await opsCloud.publicRest('app_notices?select=id&order=id.desc&limit=1');
-    if(key!==noticeReadKey())return;
-    const unread=!!row&&row.id>Number(localStorage.getItem(key)||0);
-    noticeBell.querySelector('span').hidden=!unread;
-    noticeBell.setAttribute('aria-label',unread?'Avisos · há novidades':'Avisos');
-  }catch{}
+  const request=++badgeRequest,key=noticeReadKey();
+  const uid=opsCloud.userId();
+  const [notices,replies]=await Promise.allSettled([
+    opsCloud.publicRest('app_notices?select=id&order=id.desc&limit=1'),
+    uid&&!adminEntry?opsCloud.rest('support_messages?select=id&owner_id=eq.'+encodeURIComponent(uid)+'&from_staff=eq.true&order=id.desc&limit=1'):Promise.resolve([])
+  ]);
+  if(request!==badgeRequest||key!==noticeReadKey())return;
+  const read=Number(localStorage.getItem(opsCloud.storeKey('support-read'))||0);
+  const unreadReply=replies.value?.[0]?.id>read;
+  const unreadNotice=notices.value?.[0]?.id>Number(localStorage.getItem(key)||0);
+  const support=document.querySelector('[data-support-link]');
+  if(support && replies.status==='fulfilled')support.textContent=unreadReply?'Nova resposta do suporte · Abrir conversa':'Conversar com o suporte';
+  if(!unreadReply&&!unreadNotice&&(replies.status==='rejected'||notices.status==='rejected'))return;
+  noticeBell.querySelector('span').hidden=!(unreadReply||unreadNotice);
+  noticeBell.setAttribute('aria-label',unreadReply?'Avisos · nova resposta do suporte':unreadNotice?'Avisos · há novidades':'Avisos');
 }
 function noticeCenter(manage=false){
   const page=opsPage(manage?'Gerenciar avisos':'Central de avisos',()=>adminEntry?staffPanel():dashboard()),box=page.querySelector('.content');
-  box.innerHTML=(manage?'<form class="tile"><label>Tipo<select name="kind"><option>Aviso</option><option>Melhoria</option><option>Feedback</option></select></label><label>Título<input name="title" required maxlength="160"></label><label>Mensagem<textarea name="body" required maxlength="2000"></textarea></label><button class="primary">Publicar aviso</button></form>':'<div class="line"><button data-push hidden></button><button onclick="studentSupport()">Conversar com o suporte</button></div><p data-push-status role="note"></p>')+'<div class="stack"></div><button data-more hidden>Avisos anteriores</button>';
+  box.innerHTML=(manage?'<form class="tile"><label>Tipo<select name="kind"><option>Aviso</option><option>Melhoria</option><option>Feedback</option></select></label><label>Título<input name="title" required maxlength="160"></label><label>Mensagem<textarea name="body" required maxlength="2000"></textarea></label><button class="primary">Publicar aviso</button></form>':'<div class="line"><button data-push hidden></button><button data-support-link onclick="studentSupport()">Conversar com o suporte</button></div><p data-push-status role="note"></p>')+'<div class="stack"></div><button data-more hidden>Avisos anteriores</button>';
   const form=box.querySelector('form'),list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
   let before=null;
   async function load(reset=false){
@@ -183,7 +198,7 @@ function noticeCenter(manage=false){
   }
   if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;
     try{const data=Object.fromEntries(new FormData(form));await opsCloud.rest('app_notices',{method:'POST',body:JSON.stringify(data)});form.reset();await load(true);opsStatus(page,'Aviso publicado.')}catch(e){opsStatus(page,e.message)}finally{b.disabled=false}};
-  else configurePush(box);
+  else {configurePush(box);noticeBadge()}
   more.onclick=()=>load();load(true);
 }
 async function configurePush(box){
@@ -193,28 +208,36 @@ async function configurePush(box){
   try{
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
-    const label=()=>{btn.textContent=sub?'Desativar notificações neste aparelho':'Ativar notificações neste aparelho';btn.hidden=false};
+    async function isRegistered(device){
+      const rows=await opsCloud.rest('study_push_devices?select=id&endpoint=eq.'+encodeURIComponent(device.endpoint)+'&limit=1');
+      return rows.length>0;
+    }
+    let registered=sub?await isRegistered(sub):false;
+    const label=()=>{btn.textContent=registered?'Desativar notificações neste aparelho':'Ativar notificações neste aparelho';btn.hidden=false};
     label();
     btn.onclick=async()=>{
       btn.disabled=true;
       try{
-        if(sub){const endpoint=sub.endpoint;await sub.unsubscribe();sub=null;await opsCloud.rest('study_push_devices?endpoint=eq.'+encodeURIComponent(endpoint),{method:'DELETE'});status.textContent='Notificações desativadas.'}
+        if(registered&&sub){const endpoint=sub.endpoint;await sub.unsubscribe();sub=null;registered=false;await opsCloud.rest('study_push_devices?endpoint=eq.'+encodeURIComponent(endpoint),{method:'DELETE'});status.textContent='Notificações desativadas.'}
         else{
           if(await Notification.requestPermission()!=='granted')throw Error('Para receber notificações, permita o envio nas configurações deste app ou navegador.');
           const response=await fetch('https://nnxiwaahixxrqidfkwpx.supabase.co/functions/v1/study-push');
           if(!response.ok)throw Error('Não foi possível ativar as notificações agora.');
           const {publicKey}=await response.json();
           const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+          if(sub){await sub.unsubscribe();sub=null}
           const fresh=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
           try{await opsCloud.rest('study_push_devices',{method:'POST',body:JSON.stringify({endpoint:fresh.endpoint,keys:fresh.toJSON().keys})})}catch(e){await fresh.unsubscribe();throw e}
-          sub=fresh;status.textContent='Notificações ativadas neste aparelho.';
+          sub=fresh;registered=true;status.textContent='Notificações ativadas neste aparelho.';
         }
       }catch(e){status.textContent=e.message}finally{btn.disabled=false;label()}
     };
   }catch(e){status.textContent=e.message}
 }
 noticeBadge();
-setInterval(()=>{if(!document.hidden)noticeBadge()},60000);
+setInterval(()=>{if(!document.hidden)noticeBadge()},20000);
 window.addEventListener('focus',noticeBadge);
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='open-notices'){if(adminEntry)location.assign('/admin?area=avisos');else noticeCenter()}});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='open-support'&&!adminEntry){studentSupport();return}if(e.data==='open-notices'){if(adminEntry)location.assign('/admin?area=avisos');else noticeCenter()}});
 if(!adminEntry&&new URLSearchParams(location.search).has('avisos'))window.addEventListener('load',()=>noticeCenter(),{once:true});
+
+if(!adminEntry&&new URLSearchParams(location.search).has('suporte'))window.addEventListener('load',studentSupport,{once:true});
