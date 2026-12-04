@@ -9,5 +9,15 @@
       "Encerre ou reabra uma conversa com o suporte e consulte o histórico quando precisar.",
       "Acompanhe as próximas melhorias em Recursos → Novidades."
     ]
+  },
+  {
+    "id": "2026-12-04.2",
+    "date": "2026-12-04",
+    "title": "Centro de Estudos com visual mais compacto",
+    "items": [
+      "Encontre os atalhos da tela inicial em cartões menores, com mais opções visíveis sem rolar a página.",
+      "Consulte a Biblioteca em cartões mais compactos e identifique as ações principais pelos botões verdes.",
+      "Configure simulados com campos e botões mais consistentes. Os temas claro e escuro continuam disponíveis."
+    ]
   }
 ]
