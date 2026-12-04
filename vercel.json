@@ -7,5 +7,29 @@
       "source": "/admin",
       "destination": "/"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "tkdacademyv2.vercel.app"
+        }
+      ],
+      "destination": "https://tkdacademy-admin.vercel.app/admin",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "tkdacademy-admin.vercel.app"
+        }
+      ],
+      "destination": "/admin",
+      "permanent": false
+    }
   ]
 }
