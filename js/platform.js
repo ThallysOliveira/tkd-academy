@@ -2,37 +2,40 @@ const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(window.tkdCloud?.s
 function saveResult(){const a={id:crypto.randomUUID(),date:new Date().toISOString(),g:settings.g,subject:settings.subjects?.join(', ')||settings.subject||'',score,total:deck.length,mode:settings.mode,errors:review.map(x=>({q:x.q,a:x.a,response:x.response}))};saveStudyAttempt(a)}
 function saveStudyAttempt(a){const h=read('history',[]);h.unshift(a);if(write('history',h)){try{window.tkdCloud?.record(a)}catch(e){console.warn(e)}}}
 
-const studyWelcomeKey='tkda-welcome-dismissed-v1';
-let studyWelcomeDismissed=false;
-function showStudyWelcome() {
-  if(!window.tkdCloud || window.tkdCloud.userId() || studyWelcomeDismissed) return false;
-  try { if(localStorage.getItem(studyWelcomeKey)==='1') return false; } catch {}
-  app.innerHTML=`<section class="study-start study-welcome" aria-labelledby="study-welcome-title">
-    <div class="study-welcome-header">
-      <img src="/assets/app-icon.svg" alt="" width="64" height="64">
-      <h2 id="study-welcome-title">Bem-vindo ao TKD Academy</h2>
-      <p>Estude Taekwondo no seu ritmo e prepare-se para a próxima faixa.</p>
-    </div>
-    <ul class="study-welcome-features">
-      <li><strong>Minha trilha</strong><span>Encontre o conteúdo da sua faixa.</span></li>
-      <li><strong>Simulados</strong><span>Pratique sozinho ou participe de uma sala.</span></li>
-      <li><strong>Biblioteca</strong><span>Consulte a apostila, as técnicas e o glossário.</span></li>
-    </ul>
-    <p>Entre para sincronizar seu progresso entre dispositivos.</p>
-    <div class="study-welcome-actions">
+const studyWelcomeKey='tkda-welcome-dialog-v2';
+function showStudyWelcome(){
+  const cloud=window.tkdCloud;
+  if(!cloud||cloud.userId()||location.pathname!=='/'||
+    !app.querySelector('.study-start')||document.getElementById('study-welcome-dialog'))return;
+  const params=new URLSearchParams(location.search);
+  if(['avisos','suporte','code','error'].some(key=>params.has(key)))return;
+  try{if(localStorage.getItem(studyWelcomeKey)==='1')return}catch{}
+  const dialog=document.createElement('dialog');
+  dialog.id='study-welcome-dialog';
+  dialog.setAttribute('aria-labelledby','study-welcome-title');
+  dialog.setAttribute('aria-describedby','study-welcome-description');
+  dialog.innerHTML=`<img src="/assets/app-icon.svg" alt="" width="56" height="56">
+    <h2 id="study-welcome-title" tabindex="-1" autofocus>Bem-vindo ao TKD Academy</h2>
+    <p id="study-welcome-description">Entre para salvar seu progresso em diferentes aparelhos ou explore o Centro de Estudos como visitante.</p>
+    <div class="welcome-buttons">
       <button type="button" class="primary btn btn-primary" data-welcome-login>Entrar ou criar conta</button>
-      <button type="button" data-welcome-skip>Pular por agora</button>
-    </div>
-  </section>`;
-  function dismiss() {
-    studyWelcomeDismissed=true;
-    try { localStorage.setItem(studyWelcomeKey,'1'); } catch {}
-  }
-  app.querySelector('[data-welcome-login]').onclick=()=>{dismiss();window.tkdCloud.render();};
-  app.querySelector('[data-welcome-skip]').onclick=()=>{dismiss();dashboard();};
-  return true;
+      <button type="button" class="btn btn-outline-secondary" data-welcome-skip>Pular</button>
+    </div>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>{
+    try{localStorage.setItem(studyWelcomeKey,'1')}catch{}
+    dialog.remove();
+    if(dialog.returnValue==='login'){
+      cloud.render();
+      app.querySelector('#google-login')?.focus();
+    }else app.querySelector('.hero button')?.focus({preventScroll:true});
+  },{once:true});
+  dialog.querySelector('[data-welcome-login]').onclick=()=>dialog.close('login');
+  dialog.querySelector('[data-welcome-skip]').onclick=()=>dialog.close('skip');
+  dialog.showModal();
 }
-function dashboard(){const h=read('history',[]),n=h.reduce((s,x)=>s+x.total,0),a=h.reduce((s,x)=>s+x.score,0),signed=!!window.tkdCloud?.userId(),g=currentGub(),today=studyToday(),draft=typeof quizDraft==='function'?quizDraft():null;let room=null;try{const code=sessionStorage.getItem('tkda-live-last-room');if(code&&sessionStorage.getItem('tkda-live-participant:'+code))room=code}catch{}if(!draft&&!room&&showStudyWelcome())return;app.innerHTML=`<div class="study-start">${draft||room?`<section class="study-resume" aria-label="Retomar estudos">${draft?`<button class="study-card btn" onclick="resumeQuiz()"><strong>Retomar simulado individual</strong><small>Questão ${draft.i+1} de ${draft.deck.length}</small></button>`:""}${room?`<button class="study-card btn" onclick="liveQuiz()"><strong>Voltar à minha sala</strong><small>Código ${esc(room)}</small></button>`:""}</section>`:""}<div class="hero"><h2>${g?'Continue estudando':'Prepare-se para a próxima faixa'}</h2>${g?`<p>${g}º Gub — Faixa ${esc(belts[10-g])}</p>`:''}<p>Pratique com ${bank.length} questões ou siga a trilha da sua faixa.</p><button class="primary btn btn-primary" onclick="studyJourney()">${g?'Continuar minha trilha':'Escolher minha faixa'}</button></div><div class="study-entry-grid"><button class="study-card btn" onclick="liveQuiz(true)"><strong>Entrar em uma sala</strong><small>Use o código enviado pelo instrutor.</small></button><button class="study-card btn" onclick="home(true)"><strong>Praticar sozinho</strong><small>Escolha os temas do seu simulado.</small></button></div><div class="study-heading d-flex align-items-center justify-content-between"><h2>Materiais de estudo</h2><button onclick="studySearch('all')">Buscar conteúdo</button></div><div class="study-grid"><button class="study-card btn" onclick="flashcards()"><strong>Flashcards</strong><small>Memorize e revise.</small></button><button class="study-card btn" onclick="studyReview()"><strong>Revisão de erros</strong><small>Pratique suas dificuldades.</small></button><button class="study-card btn" onclick="academyLibrary()"><strong>Biblioteca completa</strong><small>Técnicas, Poomsae, pesquisa e análise de movimentos.</small></button><button class="study-card btn" onclick="pdfView()"><strong>Apostila digital</strong><small>Consulte o material de referência.</small></button><button class="study-card btn" onclick="studyPosts()"><strong>Publicações</strong><small>Orientações dos instrutores.</small></button></div><div class="tile daily-home"><b>Meta de hoje · ${today.n}/${today.goal} questões</b><progress max="${today.goal}" value="${Math.min(today.n,today.goal)}"></progress><button onclick="dailyGoal()">Ajustar meta</button></div><div class="progress-summary"><p><strong>Seu progresso</strong><br><small>${h.length?h.length+' avaliações · '+n+' respostas · '+(n?Math.round(a/n*100):0)+'% de acertos':signed?'Comece um simulado para acompanhar sua evolução.':'Entre para sincronizar seu progresso.'}</small></p><button onclick="${signed?'report()':'tkdCloud.render()'}">${signed?'Ver progresso':'Entrar (opcional)'}</button></div><small id="cloud-indicator">${signed?'Histórico pessoal sincronizado quando há conexão.':'Modo visitante: histórico disponível neste dispositivo.'}</small></div>`;}
+window.addEventListener('DOMContentLoaded',showStudyWelcome,{once:true});
+function dashboard(){const h=read('history',[]),n=h.reduce((s,x)=>s+x.total,0),a=h.reduce((s,x)=>s+x.score,0),signed=!!window.tkdCloud?.userId(),g=currentGub(),today=studyToday(),draft=typeof quizDraft==='function'?quizDraft():null;let room=null;try{const code=sessionStorage.getItem('tkda-live-last-room');if(code&&sessionStorage.getItem('tkda-live-participant:'+code))room=code}catch{}app.innerHTML=`<div class="study-start">${draft||room?`<section class="study-resume" aria-label="Retomar estudos">${draft?`<button class="study-card btn" onclick="resumeQuiz()"><strong>Retomar simulado individual</strong><small>Questão ${draft.i+1} de ${draft.deck.length}</small></button>`:""}${room?`<button class="study-card btn" onclick="liveQuiz()"><strong>Voltar à minha sala</strong><small>Código ${esc(room)}</small></button>`:""}</section>`:""}<div class="hero"><h2>${g?'Continue estudando':'Prepare-se para a próxima faixa'}</h2>${g?`<p>${g}º Gub — Faixa ${esc(belts[10-g])}</p>`:''}<p>Pratique com ${bank.length} questões ou siga a trilha da sua faixa.</p><button class="primary btn btn-primary" onclick="studyJourney()">${g?'Continuar minha trilha':'Escolher minha faixa'}</button></div><div class="study-entry-grid"><button class="study-card btn" onclick="liveQuiz(true)"><strong>Entrar em uma sala</strong><small>Use o código enviado pelo instrutor.</small></button><button class="study-card btn" onclick="home(true)"><strong>Praticar sozinho</strong><small>Escolha os temas do seu simulado.</small></button></div><div class="study-heading d-flex align-items-center justify-content-between"><h2>Materiais de estudo</h2><button onclick="studySearch('all')">Buscar conteúdo</button></div><div class="study-grid"><button class="study-card btn" onclick="flashcards()"><strong>Flashcards</strong><small>Memorize e revise.</small></button><button class="study-card btn" onclick="studyReview()"><strong>Revisão de erros</strong><small>Pratique suas dificuldades.</small></button><button class="study-card btn" onclick="academyLibrary()"><strong>Biblioteca completa</strong><small>Técnicas, Poomsae, pesquisa e análise de movimentos.</small></button><button class="study-card btn" onclick="pdfView()"><strong>Apostila digital</strong><small>Consulte o material de referência.</small></button><button class="study-card btn" onclick="studyPosts()"><strong>Publicações</strong><small>Orientações dos instrutores.</small></button></div><div class="tile daily-home"><b>Meta de hoje · ${today.n}/${today.goal} questões</b><progress max="${today.goal}" value="${Math.min(today.n,today.goal)}"></progress><button onclick="dailyGoal()">Ajustar meta</button></div><div class="progress-summary"><p><strong>Seu progresso</strong><br><small>${h.length?h.length+' avaliações · '+n+' respostas · '+(n?Math.round(a/n*100):0)+'% de acertos':signed?'Comece um simulado para acompanhar sua evolução.':'Entre para sincronizar seu progresso.'}</small></p><button onclick="${signed?'report()':'tkdCloud.render()'}">${signed?'Ver progresso':'Entrar (opcional)'}</button></div><small id="cloud-indicator">${signed?'Histórico pessoal sincronizado quando há conexão.':'Modo visitante: histórico disponível neste dispositivo.'}</small></div>`;}
 function graduations(){app.innerHTML=`<h2>Trilha de graduações</h2><p>Requisitos da apostila, do 10º ao 1º Gub.</p><div class="tiles">${belts.map((b,j)=>`<div class="tile" style="border-top:6px solid ${['#ddd','#888','#eab308','#f97316','#22c55e','#166534','#3b82f6','#1e40af','#ef4444','#991b1b'][j]}"><strong>${10-j}º Gub</strong>${b}<br><small>${bank.filter(x=>x.g===10-j).length} questões específicas</small><br><button onclick="grade(${10-j})">Simulado deste Gub</button> <button onclick="pdfView(${10+j})">Apostila</button></div>`).join('')}</div>`}
 function grade(g){home();document.querySelector('#gub').value=g;document.querySelector('#topic').value='specific';topics();document.querySelectorAll('#nav button').forEach(b=>{if(b.textContent.trim()==='Simulados')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});app.scrollIntoView({behavior:'smooth',block:'start'})}
 function pdfView(p=1){app.innerHTML=`<h2>Apostila digital</h2><p>Apostila de Taekwondo · 2023</p><p><a href="assets/apostila.pdf#page=${p}" target="_blank">Abrir em nova aba</a> · <a href="assets/apostila.pdf" download>Baixar PDF</a></p><iframe title="Apostila original" src="assets/apostila.pdf#page=${p}"></iframe>`}

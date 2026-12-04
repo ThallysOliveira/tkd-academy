@@ -36,5 +36,13 @@
     "items": [
       "A administração pode consultar os acessos ao Centro de Estudos por dia, com totais para visitantes e sessões que começaram com uma conta conectada."
     ]
+  },
+  {
+    "id": "2026-12-04.5",
+    "date": "2026-12-04",
+    "title": "Nova tela de boas-vindas",
+    "items": [
+      "Ao abrir o Centro de Estudos como visitante, escolha entrar para salvar seu progresso ou pule para começar a estudar."
+    ]
   }
 ]

@@ -99,3 +99,31 @@ header.topbar {min-height:64px}
   #app :is(.study-start,.library-page) .study-card {padding:.55rem 1.35rem .55rem .55rem}
   #app :is(.study-start,.library-page) .study-card::after {inset-inline-end:.55rem}
 }
+
+body:has(#study-welcome-dialog[open]) {overflow:hidden}
+#study-welcome-dialog {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  width:min(27rem,calc(100% - 2rem));
+  max-height:calc(100dvh - 2rem);
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:1rem;
+  background:var(--surface);
+  color:var(--ink);
+  padding:clamp(1.25rem,5vw,2rem);
+  box-shadow:0 16px 56px #0004;
+}
+#study-welcome-dialog::backdrop {background:#101c30ad}
+#study-welcome-dialog h2 {margin:.75rem 0 .4rem;font-weight:750}
+#study-welcome-dialog p {color:var(--sub);margin:0 0 1.1rem}
+#study-welcome-dialog .welcome-buttons {display:grid;gap:.5rem}
+#study-welcome-dialog button {min-height:44px;font-weight:650;border-radius:.65rem}
+#study-welcome-dialog .btn-outline-secondary {
+  --bs-btn-color:var(--ink);
+  --bs-btn-border-color:var(--line);
+  --bs-btn-hover-bg:var(--surface);
+  --bs-btn-hover-color:var(--ink);
+  --bs-btn-hover-border-color:var(--study-control);
+}
