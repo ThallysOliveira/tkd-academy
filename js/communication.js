@@ -170,21 +170,101 @@ async function noticeBadge(){
   noticeBell.querySelector('span').hidden=!(unreadReply||unreadNotice);
   noticeBell.setAttribute('aria-label',unreadReply?'Avisos · nova resposta do suporte':unreadNotice?'Avisos · há novidades':'Avisos');
 }
+async function prepareNoticePhoto(file){
+  if(file.size>20*1024*1024)throw Error('Escolha uma foto com até 20 MB.');
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    img.src=url;
+    try{await img.decode()}catch{throw Error('Não foi possível abrir a foto. Tente uma imagem JPEG, PNG ou WebP.')}
+    const ratio=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+    const context=canvas.getContext('2d');
+    context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(img,0,0,canvas.width,canvas.height);
+    for(const quality of [.86,.72,.55,.4]){
+      const photo=canvas.toDataURL('image/jpeg',quality);
+      if(photo.startsWith('data:image/jpeg;base64,')&&photo.length-23<=819200)return photo;
+    }
+    throw Error('A foto ficou muito grande. Recorte a imagem e tente novamente.');
+  }finally{URL.revokeObjectURL(url)}
+}
+function noticePhotoInput(form){
+  const input=form.querySelector('[data-photo-file]'),preview=form.querySelector('[data-photo-preview]');
+  const remove=form.querySelector('[data-photo-remove]'),hint=form.querySelector('[data-photo-hint]');
+  let photo=null,revision=0;
+  function clear(){
+    revision++;input.value='';input.setCustomValidity('');photo=null;preview.hidden=true;
+    preview.removeAttribute('src');remove.hidden=true;hint.textContent='';
+  }
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if(!file){clear();return}
+    const current=++revision;
+    photo=null;preview.hidden=true;remove.hidden=false;hint.textContent='Preparando foto…';
+    input.setCustomValidity('Aguarde o preparo da foto.');
+    try{const result=await prepareNoticePhoto(file);if(current!==revision)return;
+      photo=result;preview.src=result;preview.hidden=false;input.setCustomValidity('');hint.textContent='';
+    }catch(e){if(current===revision){input.setCustomValidity(e.message);hint.textContent=e.message}}
+  };
+  form.addEventListener('reset',clear);remove.onclick=clear;
+  return ()=>photo?.split(',')[1];
+}
+function attachNoticePhoto(card,row){
+  const button=document.createElement('button');button.type='button';button.className='notice-photo';
+  button.textContent='Ver foto';card.append(button);
+  let src=null,loading=false;
+  function enlarge(){
+    const dialog=document.createElement('dialog'),close=document.createElement('button'),img=new Image();
+    dialog.className='notice-lightbox';dialog.setAttribute('aria-label','Foto de '+row.title);
+    close.textContent='Fechar';close.onclick=()=>dialog.close();img.alt=row.title;img.src=src;
+    dialog.append(close,img);document.body.append(dialog);
+    dialog.addEventListener('close',()=>{dialog.remove();button.focus()},{once:true});
+    dialog.showModal();
+  }
+  async function show(open=false){
+    if(src){if(open)enlarge();return}
+    if(loading)return;
+    loading=true;button.disabled=true;
+    try{
+      const [record]=await opsCloud.publicRest('app_notices?select=photo_jpeg&id=eq.'+encodeURIComponent(row.id));
+      if(!button.isConnected)return;
+      if(!record?.photo_jpeg)throw Error();
+      src='data:image/jpeg;base64,'+record.photo_jpeg;
+      const img=new Image();img.alt='Foto de '+row.title;img.src=src;button.replaceChildren(img);
+      button.setAttribute('aria-label','Ampliar foto de '+row.title);if(open)enlarge();
+    }catch{button.textContent='Tentar carregar a foto novamente'}finally{loading=false;button.disabled=false}
+  }
+  button.onclick=()=>show(true);
+  return {button,show};
+}
 function noticeCenter(manage=false){
   const page=opsPage(manage?'Gerenciar avisos':'Central de avisos',()=>adminEntry?staffPanel():dashboard()),box=page.querySelector('.content');
-  box.innerHTML=(manage?'<form class="tile"><label>Tipo<select name="kind"><option>Aviso</option><option>Melhoria</option><option>Feedback</option></select></label><label>Título<input name="title" required maxlength="160"></label><label>Mensagem<textarea name="body" required maxlength="2000"></textarea></label><button class="primary">Publicar aviso</button></form>':'<div class="line"><button data-push hidden></button><button data-support-link onclick="studentSupport()">Conversar com o suporte</button></div><p data-push-status role="note"></p>')+'<div class="stack"></div><button data-more hidden>Avisos anteriores</button>';
+  box.innerHTML=(manage?'<form class="tile"><label>Tipo<select name="kind"><option>Aviso</option><option>Melhoria</option><option>Feedback</option></select></label><label>Título<input name="title" required maxlength="160"></label><label>Mensagem<textarea name="body" required maxlength="2000"></textarea></label><label>Foto (opcional)<input type="file" accept="image/*" data-photo-file></label><p data-photo-hint aria-live="polite"></p><img class="notice-preview" alt="Prévia da foto selecionada" data-photo-preview hidden><button type="button" data-photo-remove hidden>Remover foto</button><button type="submit" class="primary">Publicar aviso</button></form>':'<div class="line"><button data-push hidden></button><button data-support-link onclick="studentSupport()">Conversar com o suporte</button></div><p data-push-status role="note"></p>')+'<div class="stack"></div><button data-more hidden>Avisos anteriores</button>';
   const form=box.querySelector('form'),list=box.querySelector('.stack'),more=box.querySelector('[data-more]');
+  const selectedPhoto=form?noticePhotoInput(form):null;
+  const thumbnails=new WeakMap();
+  const observer=window.IntersectionObserver?new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);thumbnails.get(entry.target)?.()}
+  }):null;
+  const cleanup=new MutationObserver(()=>{if(!page.isConnected){observer?.disconnect();cleanup.disconnect()}});
+  cleanup.observe(app,{childList:true});
   let before=null;
   async function load(reset=false){
     more.disabled=true;
     try{
-      const rows=await opsCloud.publicRest('app_notices?select=id,title,kind,body,created_at&order=id.desc&limit=30'+(!reset&&before?'&id=lt.'+before:''));
+      const rows=await opsCloud.publicRest('app_notices?select=id,title,kind,body,created_at,has_photo&order=id.desc&limit=30'+(!reset&&before?'&id=lt.'+before:''));
       if(!page.isConnected)return;
-      if(reset){list.replaceChildren();before=null}
+      if(reset){observer?.disconnect();list.replaceChildren();before=null}
       if(!before&&rows.length){const key=noticeReadKey();localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key)||0),rows[0].id)));noticeBadge()}
       for(const row of rows){
         const card=document.createElement('article');card.className='tile notice';
         card.innerHTML='<small>'+esc(row.kind)+' · '+opsDate(row.created_at)+'</small><h3>'+esc(row.title)+'</h3><p>'+esc(row.body)+'</p>';
+        if(row.has_photo){
+          const {button,show}=attachNoticePhoto(card,row);
+          thumbnails.set(button,show);observer?.observe(button);
+        }
         if(manage||row.kind==='Feedback'||row.kind==='Publicação'){
           const b=document.createElement('button');b.textContent=manage?'Retirar aviso':row.kind==='Feedback'?'Enviar feedback':'Ver publicações';
           b.onclick=async()=>{if(!manage){if(row.kind==='Feedback')reportStudyIssue();else studyPosts();return}
@@ -196,8 +276,8 @@ function noticeCenter(manage=false){
       more.hidden=rows.length<30;opsStatus(page,list.children.length?'':'Nenhum aviso publicado.');
     }catch(e){opsStatus(page,e.message)}finally{more.disabled=false}
   }
-  if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;
-    try{const data=Object.fromEntries(new FormData(form));await opsCloud.rest('app_notices',{method:'POST',body:JSON.stringify(data)});form.reset();await load(true);opsStatus(page,'Aviso publicado.')}catch(e){opsStatus(page,e.message)}finally{b.disabled=false}};
+  if(form)form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('[type=submit]');if(b.disabled)return;b.disabled=true;
+    try{const data=Object.fromEntries(new FormData(form));const photo=selectedPhoto();if(photo)data.photo_jpeg=photo;await opsCloud.rest('app_notices',{method:'POST',body:JSON.stringify(data)});form.reset();await load(true);opsStatus(page,'Aviso publicado.')}catch(e){opsStatus(page,e.message)}finally{b.disabled=false}};
   else {configurePush(box);noticeBadge()}
   more.onclick=()=>load();load(true);
 }

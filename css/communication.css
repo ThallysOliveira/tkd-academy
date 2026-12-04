@@ -39,3 +39,10 @@
  .admin-menu nav {display:none}
  .admin-menu.expanded nav {display:grid;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 }
+.notice-preview,.notice-photo img {display:block;max-width:100%;max-height:22rem;object-fit:contain;border-radius:.5rem}
+.notice-preview[hidden] {display:none}
+.ops .notice-photo {display:block;margin:.65rem 0;padding:.25rem;max-width:100%}
+.notice-lightbox {max-width:96vw;max-height:94dvh;padding:.65rem;background:var(--surface);color:var(--ink);border:0;border-radius:.7rem}
+.notice-lightbox[open] {display:grid;justify-items:end;gap:.5rem}
+.notice-lightbox img {max-width:100%;max-height:78dvh;object-fit:contain}
+.notice-lightbox::backdrop {background:#090f19cf}
