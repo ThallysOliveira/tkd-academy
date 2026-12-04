@@ -1,3 +1,17 @@
+function liveRosterOverview(state) {
+  if(state.phase==='lobby') return '<p>'+state.roster.length+' na sala</p>';
+  const paused=state.roster.filter(row=>row.review_pending).length;
+  const canceled=state.roster.filter(row=>row.invalidated).length;
+  const done=state.roster.filter(row=>!row.invalidated&&!row.review_pending&&
+    (state.self_paced?row.progress>=state.total:row.submitted)).length;
+  const waiting=state.roster.length-paused-canceled-done;
+  return '<dl class="live-roster-overview">'+[
+    [state.self_paced?'Concluíram':'Responderam',done],
+    [state.self_paced?'Ainda respondendo':'Aguardando resposta',waiting],
+    ['Em pausa',paused]
+  ].map(([label,count])=>'<div><dt>'+label+'</dt><dd>'+count+'</dd></div>').join('')+'</dl>';
+}
+
 function individualResultRows(questions) {
   return questions.map((question,index)=>{
     const result=question.correct===true?'Correta':question.correct===false?'Incorreta':'Sem resposta';
@@ -368,8 +382,8 @@ function liveQuiz(focusCode=false) {
           ${state.phase==='question'&&!host&&!state.submitted&&question.format==='open'?'<form data-written><label>Sua resposta<textarea name="written" required maxlength="1000" aria-label="Sua resposta"></textarea></label><button class="primary">Enviar resposta</button></form>':''}
           ${state.phase==='reveal'?'<p><strong>Resposta correta</strong> '+esc((question.sample||question.choices?.[question.correct]))+'</p><p>'+esc(question.explanation||'')+'</p>'+(question.page?'<small>Apostila, página '+esc(question.page)+'</small>':''):''}`:''}
         ${host&&state.roster?`<section class="tile live-roster"><h3>Acompanhamento da turma</h3>
-          ${state.phase==='lobby'?'<p>Participantes na sala</p>':state.self_paced?'':`<p>${state.answered} de ${state.players} responderam · ${state.players-state.answered} aguardando</p>`}
-          ${state.roster.length?'<ul class="live-roster-list">'+state.roster.map(row=>{
+          ${liveRosterOverview(state)}
+          ${state.roster.length?'<ul class="live-roster-list">'+[...state.roster].sort((a,b)=>Number(!!b.review_pending)-Number(!!a.review_pending)).map(row=>{
             const label=row.invalidated?'Tentativa cancelada':row.review_pending?'Aguardando decisão':state.phase==='lobby'?'Na sala':state.self_paced?row.progress+' de '+state.total+' respondidas':row.submitted?'Já respondeu':'Aguardando resposta';
             const answer=row.choice==null?null:question?.choices?.[row.choice];
             return '<li><strong class="live-name">'+esc(row.nickname)+'</strong> · '+label+

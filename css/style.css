@@ -277,3 +277,10 @@ body.menu-open{overflow:hidden}main{width:min(100%,1120px);max-width:1120px;marg
   body:has(.live-quiz[data-room-role="student"]:is([data-phase="question"],[data-phase="reveal"])) .study-mobile-nav { display:none; }
 }
 @media screen and (max-width: 370px) { .study-entry-grid { grid-template-columns:1fr; } }
+
+.journey-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:8px; margin:16px 0 24px; }
+.journey-actions button { min-width:0; min-height:44px; white-space:normal; }
+.live-roster-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:10px 0; }
+.live-roster-overview div { border:1px solid var(--line); border-radius:8px; padding:6px; min-width:0; }
+.live-roster-overview dt { font-size:12px; line-height:1.25; }
+.live-roster-overview dd { font-size:20px; font-weight:700; margin:0; }
