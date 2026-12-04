@@ -169,36 +169,60 @@ function liveQuiz() {
     };
   }
   const join=root.querySelector('[data-join]');
+  const lastRoomKey='tkda-live-last-room';
+  let joining=false;
+
+  async function resumeAttempt(code) {
+    const resumeToken=sessionStorage.getItem('tkda-live-participant:'+code);
+    if(!resumeToken) return false;
+    const pendingKey='tkda-live-exit:'+code;
+    if(sessionStorage.getItem(pendingKey)===resumeToken) {
+      await rpc('invalidate',{code,token:resumeToken});
+      sessionStorage.removeItem(pendingKey);
+    }
+    const state=await rpc('state',{code,token:resumeToken});
+    if(root.isConnected) connect(code,resumeToken,false,state);
+    return true;
+  }
+
+  const savedRoom=sessionStorage.getItem(lastRoomKey);
+  if(savedRoom && sessionStorage.getItem('tkda-live-participant:'+savedRoom)) {
+    const resume=document.createElement('button');
+    resume.type='button';
+    resume.textContent='Voltar à minha tentativa';
+    resume.onclick=async()=>{
+      if(joining) return;
+      joining=true;
+      resume.disabled=true;
+      try { await resumeAttempt(savedRoom); }
+      catch(error) { status.textContent=error.message; }
+      finally { joining=false; resume.disabled=false; }
+    };
+    join.before(resume);
+  }
+
   join.onsubmit=async event=>{
     event.preventDefault();
-    const values=new FormData(join), code=values.get('code').toUpperCase(), button=join.querySelector('button');
+    if(joining) return;
+    joining=true;
+    const values=new FormData(join),code=values.get('code').toUpperCase(),button=join.querySelector('button');
     button.disabled=true;
     try {
+      if(await resumeAttempt(code)) return;
       let deviceKey=localStorage.getItem('tkda-live-device');
       if(!deviceKey) {
         deviceKey=crypto.randomUUID();
         localStorage.setItem('tkda-live-device',deviceKey);
       }
-      const pendingKey='tkda-live-exit:'+code;
-      const pendingToken=sessionStorage.getItem(pendingKey);
-      if(pendingToken) {
-        await rpc('invalidate',{code,token:pendingToken});
-        sessionStorage.removeItem(pendingKey);
-      }
-      const resumeToken=sessionStorage.getItem('tkda-live-participant:'+code);
-      if(resumeToken) {
-        await rpc('state',{code,token:resumeToken});
-        connect(code,resumeToken,false);
-        return;
-      }
       const result=await rpc('join',{code,nickname:values.get('nickname'),device_key:deviceKey});
       sessionStorage.setItem('tkda-live-participant:'+code,result.token);
-      connect(code,result.token,false);
+      sessionStorage.setItem(lastRoomKey,code);
+      if(root.isConnected) connect(code,result.token,false);
     } catch(error) { status.textContent=error.message; }
-    finally { button.disabled=false; }
+    finally { joining=false; button.disabled=false; }
   };
 
-  function connect(code,token,host) {
+  function connect(code,token,host,initialState) {
     join.hidden=true;
     hostPanel.closest('.quiz-room-setup').hidden=true;
     const room=root.querySelector('[data-room]');
@@ -408,6 +432,7 @@ function liveQuiz() {
       else await refresh();
       setTimeout(poll,2000);
     }
-    poll();
+    if(initialState) { draw(initialState); setTimeout(poll,2000); }
+    else poll();
   }
 }
